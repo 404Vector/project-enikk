@@ -85,7 +85,6 @@ class Service(StrEnum):
     SCHEDULER = "scheduler"
     IMAGEGEN = "imagegen"
     UNITY = "unity"
-    DRIVE = "drive"
     FILES = "files"
     AGENTGATEWAY = "agentgateway"
 

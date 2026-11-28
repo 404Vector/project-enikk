@@ -8,7 +8,7 @@ import logging
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
-from enikk_files.paths import DrivePathError, join, parse
+from enikk_files.paths import StorePathError, join, parse
 from enikk_files.sftpgo import Entry, NotFoundError, StoreError
 from enikk_kernel.errors import EnikkError
 from enikk_kernel.models import FrozenModel
@@ -148,7 +148,7 @@ class FileService:
     def _parse(text: str, *, allow_root: bool = False) -> tuple[str, ...]:
         try:
             return parse(text, allow_root=allow_root)
-        except DrivePathError as exc:
+        except StorePathError as exc:
             raise StoreRequestError(str(exc)) from exc
 
     def _destination(self, dest: str, file_name: str) -> tuple[str, ...]:

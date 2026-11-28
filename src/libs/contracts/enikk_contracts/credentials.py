@@ -22,12 +22,6 @@ class CredentialName(StrEnum):
     """Google AI Studio key of the image tool server alone (ADR-0043, I-09)."""
     UNITY_API_KEY = "unity.api-key"
     """Key of the owner's Unity MCP server, for the Unity relay alone (ADR-0044, I-09)."""
-    DRIVE_OAUTH_CLIENT_ID = "drive.oauth-client-id"
-    """The owner's Google OAuth client (installed app), for the Drive server alone
-    (ADR-0053, I-09)."""
-    DRIVE_OAUTH_CLIENT_SECRET = "drive.oauth-client-secret"
-    DRIVE_OAUTH_REFRESH_TOKEN = "drive.oauth-refresh-token"
-    """From ``enikk-ops drive-auth`` on the owner's PC; reaches the owner's Drive."""
     SFTPGO_API_KEY = "sftpgo.api-key"
     """API key of the owner's SFTPGo, owned by no user, for the file server alone; it
     acts as each agent's SFTPGo user (ADR-0055, I-09)."""
