@@ -49,7 +49,7 @@ class RuntimeOpenAiApp:
             )
             prompts = LangfusePromptStore.connect(langfuse, clock)
             tracing = LangfuseTracing.connect(langfuse, service_name=SERVICE_NAME)
-            engine = OpenAiEngine(s.engine_config())
+            engine = OpenAiEngine(s.engine_config(), memory=core, thread=core)
             worker = TaskWorker(
                 core=core,
                 prompts=prompts,

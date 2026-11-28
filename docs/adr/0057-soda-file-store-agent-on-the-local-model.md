@@ -48,6 +48,8 @@
 - 모델: `AsyncOpenAI(base_url=<차트 값>, api_key="unused")` + `OpenAIChatCompletionsModel`. 생각 모드는 `extra_body.chat_template_kwargs.enable_thinking` 으로 정하고 기본은 끈다. SDK 의 OpenAI 트레이싱은 끈다.
 - MCP: 서버마다 `MCPServerStreamableHttp(<gateway>/mcp/<server>)`, 작업 토큰은 `Authorization` 헤더, 도구는 정의의 `allow` 로 거른다. 제한 시간은 서버별로(파일 900초 등).
 - 플랫폼 도구: `enikk_runtime` 의 포트를 그대로 쓰고, SDK 의 함수 도구로 감싼다. 도구 설명과 검사(예: 보낼 수 있는 파일 경로)는 engine-claude 의 것을 `enikk_runtime` 쪽 공통 코드로 옮겨 두 엔진이 같이 쓴다.
+  - 구현: `enikk_runtime.platform` 이 기억(remember·update_memory·forget_memory·recall), send_file, react, ask_agent 의 설명·인자·호출을 엔진과 무관하게 갖고, engine-openai 는 이를 SDK 의 `FunctionTool` 로 감싼다. engine-claude 는 같은 설명과 파일 검사를 가져다 쓴다. 작업 공간이 없는 세션은 `<tmp>/<세션>` 의 파일만 보낼 수 있다(파일 서버가 받은 파일을 두는 곳).
+  - 실측(2026-11-28): 노트북 모델이 remember 와 ask_agent 를 올바른 인자로 불렀다(각 13~19초). remember 본문에 없는 날짜·버전을 지어 넣는 일이 있어, 소다 프롬프트에 '들은 내용만 적는다'를 둔다.
 - 대화 이력(I-11): 스레드 세션마다 SDK 세션(SQLite)을 공유 볼륨의 `sessions/openai/<세션>.db` 에 둔다. 다른 엔진과는 위임 입력·출력만 주고받는다(I-12).
 - 모델에 닿지 않으면(연결 오류, 502~504) 작업은 '로컬 모델이 꺼져 있음'으로 실패하고, 그 사유가 채널에 그대로 나간다. 재시도는 하지 않는다.
 - 관측: 런타임 프레임워크의 실행 기록(Langfuse 트레이스)을 그대로 쓴다(I-06). SDK 자체의 OpenAI 트레이싱은 끈다.

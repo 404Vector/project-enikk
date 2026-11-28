@@ -63,7 +63,7 @@ ADR-0001 ~ ADR-0030 의 본문은 결정 당시의 기록이라 고치지 않았
 | [0054](0054-agents-ask-enikk-with-the-owners-approval.md) | 에이전트가 에닉에게 일을 요청하고, 소유자가 그 스레드에서 허가한다 | 승인 (구현) | 2026-11-28 |
 | [0055](0055-sftpgo-file-store-over-the-tailnet.md) | 소유자의 SFTPGo 파일 저장소를 tailnet 으로 쓴다 | 승인 (§1~§4·§7 구현, §6 완료) | 2026-11-28 |
 | [0056](0056-local-llm-tool-server.md) | 소유자 노트북의 로컬 LLM 을 도구 서버로 쓴다 | 승인 (구현) | 2026-11-28 |
-| [0057](0057-soda-file-store-agent-on-the-local-model.md) | 로컬 모델로 도는 파일 저장소 관리 에이전트 소다 | 승인 (§3 file_move, §2 엔진·실행 앱 구현(꺼 둠). 플랫폼 도구·§1 정의는 다음 PR) | 2026-11-28 |
+| [0057](0057-soda-file-store-agent-on-the-local-model.md) | 로컬 모델로 도는 파일 저장소 관리 에이전트 소다 | 승인 (§3 file_move, §2 엔진·실행 앱·플랫폼 도구 구현(꺼 둠). §1 정의·바인딩은 다음 PR) | 2026-11-28 |
 
 ## 상태 정의
 

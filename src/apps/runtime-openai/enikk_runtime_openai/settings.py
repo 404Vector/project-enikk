@@ -52,6 +52,8 @@ class RuntimeOpenAiSettings(ServiceSettings, env_prefix="ENIKK_RUNTIME_OPENAI_")
     verbose: bool = False
     sessions_dir: Path = Path("/data/sessions/openai")
     """Each session's conversation, on the shared volume (ADR-0057 §2, I-11)."""
+    tmp_root: Path = Path("/data/tmp")
+    """The shared volume's tmp: files the session may send live in ``<tmp_root>/<session>``."""
     worker: WorkerSettings = WorkerSettings()
     model: ModelSettings = ModelSettings()
     mcp: McpSettings = McpSettings()
@@ -61,6 +63,7 @@ class RuntimeOpenAiSettings(ServiceSettings, env_prefix="ENIKK_RUNTIME_OPENAI_")
             base_url=self.model.base_url,
             models=self.model.models,
             sessions_dir=self.sessions_dir,
+            tmp_root=self.tmp_root,
             mcp_gateway=self.mcp.gateway_url if self.mcp.enabled else None,
             think=self.model.think,
             temperature=self.model.temperature,
