@@ -9,3 +9,4 @@ apps:
   - imagegen
   - unity
   - drive
+  - files

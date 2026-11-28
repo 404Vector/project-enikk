@@ -16,6 +16,7 @@ members = [
     "enikk-core-domain",
     "enikk-drive",
     "enikk-engine-claude",
+    "enikk-files",
     "enikk-github",
     "enikk-imagegen",
     "enikk-k8s-auth",
@@ -808,6 +809,33 @@ requires-dist = [
     { name = "enikk-kernel", editable = "src/libs/kernel" },
     { name = "enikk-runtime", editable = "src/libs/runtime" },
     { name = "httpx", specifier = ">=0.28" },
+]
+
+[[package]]
+name = "enikk-files"
+version = "0.1.0"
+source = { editable = "src/apps/files" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "enikk-contracts" },
+    { name = "enikk-core-client" },
+    { name = "enikk-kernel" },
+    { name = "httpx" },
+    { name = "mcp" },
+    { name = "starlette" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=44" },
+    { name = "enikk-contracts", editable = "src/libs/contracts" },
+    { name = "enikk-core-client", editable = "src/libs/core-client" },
+    { name = "enikk-kernel", editable = "src/libs/kernel" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "mcp", specifier = ">=2.3" },
+    { name = "starlette", specifier = ">=0.40" },
+    { name = "uvicorn", specifier = ">=0.32" },
 ]
 
 [[package]]

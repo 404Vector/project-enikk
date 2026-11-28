@@ -71,3 +71,11 @@ spec:
             helm:
               name: image.repository
               tag: image.tag
+    - namePattern: enikk-files
+      images:
+        - alias: files
+          imageName: ghcr.io/404vector/enikk-files
+          manifestTargets:
+            helm:
+              name: image.repository
+              tag: image.tag

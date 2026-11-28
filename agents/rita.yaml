@@ -40,6 +40,10 @@ tools:
     # PC syncs; file bytes never pass through the tool results (ADR-0053).
     - server: drive
       allow: [drive_put, drive_get, drive_list]
+    # The owner's SFTPGo file store over the tailnet, as this agent's own store user;
+    # file bytes never pass through the tool results (ADR-0055).
+    - server: files
+      allow: [file_put, file_get, file_list]
   # SDK built-in tools, run in the engine's Landlock sandbox (ADR-0033, I-14). What the
   # web returns is untrusted input. No browser automation.
   builtin:
