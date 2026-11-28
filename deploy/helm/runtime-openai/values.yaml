@@ -1,6 +1,5 @@
-# Off switch (ADR-0057 "되돌리기"): false runs no replicas. Off until core knows its
-# ServiceAccount (role binding with engine openai) and an agent runs on it.
-enabled: false
+# Off switch (ADR-0057 "되돌리기"): false runs no replicas. Soda runs on it.
+enabled: true
 
 image:
   repository: ghcr.io/404vector/enikk-runtime-openai

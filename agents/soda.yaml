@@ -1,0 +1,31 @@
+name: soda
+description: Soda, the owner's file store keeper in her own Slack channel, on the owner's local model
+# Runs on the owner's laptop model through the OpenAI-compatible engine (ADR-0057). Her
+# prompt (character and rules) is the Langfuse prompt soda; its model must be one the
+# openai runtime allows (qwen3.5:9b). The connector routes her channel to her
+# (config/slack.yaml agent_channels, ADR-0045).
+engine: openai
+prompt:
+  name: soda
+  label: production
+tools:
+  # The memory and thread tools (remember, recall, send_file, react, ...) come with the
+  # platform defaults. No shell, file or web tools: the openai engine has no sandbox.
+  mcp:
+    # The whole store; no file_delete: she moves what should go to .trash/<date>/ and
+    # the owner empties it (ADR-0057 §1, §3).
+    - server: files
+      allow: [file_list, file_get, file_put, file_move]
+    # Her own schedules only (ADR-0052).
+    - server: scheduler
+      allow:
+        [list_schedules, get_schedule, list_runs, create_schedule, update_schedule,
+         pause_schedule, resume_schedule, delete_schedule, run_now]
+# Work she cannot do herself (emptying the trash, changes to enikk) goes to enikk on a
+# card the owner allows in her thread (ADR-0054).
+asks: [enikk]
+# The local model gives about 10 tokens per second: a turn takes seconds to tens of
+# seconds.
+limits:
+  max_turns: 40
+  timeout_seconds: 3600
