@@ -86,6 +86,7 @@ class Service(StrEnum):
     IMAGEGEN = "imagegen"
     UNITY = "unity"
     DRIVE = "drive"
+    FILES = "files"
     AGENTGATEWAY = "agentgateway"
 
 
