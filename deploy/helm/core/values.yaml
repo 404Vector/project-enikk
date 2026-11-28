@@ -100,12 +100,6 @@ roleBindings:
     service_account: enikk-unity
     role: tool
     credentials: [unity.api-key]
-  # The Drive exchange server: the owner's Google OAuth client and refresh token only
-  # (ADR-0053, I-09).
-  - namespace: enikk
-    service_account: enikk-drive
-    role: tool
-    credentials: [drive.oauth-client-id, drive.oauth-client-secret, drive.oauth-refresh-token]
   # The file server: the SFTPGo API key only, which acts as each agent's store user
   # (ADR-0055, I-09).
   - namespace: enikk
