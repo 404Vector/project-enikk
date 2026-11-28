@@ -1,9 +1,9 @@
-"""Core's task tokens, checked again by the relay (ADR-0044 §5).
+"""Core's task tokens, checked again by enikk's own MCP servers (ADR-0044 §5, ADR-0055 §4).
 
-agentgateway checks the token and copies it into ``x-enikk-mcp-token``. The relay checks
+agentgateway checks the token and copies it into ``x-enikk-mcp-token``. A server checks
 it once more with core's public keys (``/v1/mcp/jwks``), so a caller that reaches the
-relay's Service without the gateway gets nothing. A tool call must also be one the token
-names (``unity:<tool>``).
+server's Service without the gateway gets nothing. A tool call must also be one the token
+names (``<server>:<tool>``). The Unity relay and the file server share this code.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ if TYPE_CHECKING:
 
 TOKEN_HEADER: Final = "x-enikk-mcp-token"  # noqa: S105 - a header name
 """Set by the gateway from the caller's ``Authorization`` header."""
-SERVER: Final = "unity"
 _BEARER: Final = "bearer"
 _COORDINATE_BYTES: Final = 32
 _LEEWAY_SECONDS: Final = 30
@@ -53,11 +52,13 @@ class TaskClaims(pydantic.BaseModel):
     aud: str
     exp: int
     task: str
+    agent: str
     session: str
     tools: list[str]
 
-    def allows(self, tool: str) -> bool:
-        return f"{SERVER}:{tool}" in self.tools
+    def allows(self, server: str, tool: str) -> bool:
+        """Whether the token names ``tool`` of ``server``."""
+        return f"{server}:{tool}" in self.tools
 
 
 class TokenVerifier:

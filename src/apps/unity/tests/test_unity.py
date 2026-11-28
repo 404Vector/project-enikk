@@ -14,9 +14,9 @@ from pydantic import SecretStr
 from starlette.testclient import TestClient
 
 from enikk_contracts.mcp import TOKEN_AUDIENCE, TOKEN_ISSUER
+from enikk_core_client.mcp_tokens import TOKEN_HEADER, TokenRejectedError, TokenVerifier
 from enikk_unity.app import HEALTH_PATH, MCP_PATH, create_app
 from enikk_unity.relay import LIST_RESOURCES, READ_RESOURCE, Relay
-from enikk_unity.tokens import TOKEN_HEADER, TokenRejectedError, TokenVerifier
 from enikk_unity.upstream import (
     KEY_HEADER,
     SESSION_HEADER,
@@ -260,8 +260,8 @@ async def test_a_valid_token_is_accepted_and_keys_are_cached() -> None:
     core = FakeCore()
     verifier = _verifier(core)
     claims = await verifier.verify({TOKEN_HEADER: f"Bearer {_token()}"})
-    assert claims.allows("manage_scene")
-    assert not claims.allows("execute_code")
+    assert claims.allows("unity", "manage_scene")
+    assert not claims.allows("unity", "execute_code")
     await verifier.verify({TOKEN_HEADER: _token()})
     assert core.fetches == 1
 

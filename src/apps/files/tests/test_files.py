@@ -16,11 +16,11 @@ from pydantic import SecretStr
 from starlette.testclient import TestClient
 
 from enikk_contracts.mcp import TOKEN_AUDIENCE, TOKEN_ISSUER
+from enikk_core_client.mcp_tokens import TOKEN_HEADER, TokenVerifier
 from enikk_files.app import HEALTH_PATH, MCP_PATH, create_app
 from enikk_files.files import Workspace
 from enikk_files.service import FileService, StoreRequestError
 from enikk_files.sftpgo import Entry, NotFoundError, SftpgoApi, StoreError
-from enikk_files.tokens import TOKEN_HEADER, TokenVerifier
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

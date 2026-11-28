@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Final
 import mcp_types as types
 from mcp.server.lowlevel import Server
 
-from enikk_unity.tokens import TokenRejectedError
+from enikk_core_client.mcp_tokens import TokenRejectedError
 from enikk_unity.upstream import UnityRequestError, UnityUnavailableError
 
 if TYPE_CHECKING:
@@ -19,10 +19,12 @@ if TYPE_CHECKING:
 
     from mcp.server.context import ServerRequestContext
 
-    from enikk_unity.tokens import TokenVerifier
+    from enikk_core_client.mcp_tokens import TokenVerifier
     from enikk_unity.upstream import UnitySession, UnityUpstream
 
 SERVER_NAME: Final = "enikk-unity"
+SERVER: Final = "unity"
+"""The server name in task tokens (``unity:<tool>``)."""
 SELECT_INSTANCE: Final = "set_active_instance"
 LIST_RESOURCES: Final = "list_unity_resources"
 READ_RESOURCE: Final = "read_unity_resource"
@@ -177,7 +179,7 @@ async def _check(verifier: TokenVerifier, ctx: ServerRequestContext[Any], tool: 
     except TokenRejectedError as exc:
         _log.warning("refused %s: %s", tool or "tools/list", exc)
         raise
-    if tool is not None and not claims.allows(tool):
+    if tool is not None and not claims.allows(SERVER, tool):
         _log.warning("refused %s: not named by the token of task %s", tool, claims.task)
         raise TokenRejectedError(f"the task's token does not allow {tool}")
 

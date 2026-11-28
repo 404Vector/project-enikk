@@ -14,12 +14,12 @@ from enikk_contracts.credentials import CredentialName, CredentialRequest
 from enikk_contracts.routes import MCP_JWKS
 from enikk_core_client import CoreClient, FileTokenSource
 from enikk_core_client.credentials import wait_for_credentials
+from enikk_core_client.mcp_tokens import TokenVerifier
 from enikk_files.app import create_app
 from enikk_files.files import Workspace
 from enikk_files.service import FileService
 from enikk_files.settings import FilesSettings
 from enikk_files.sftpgo import SftpgoApi
-from enikk_files.tokens import TokenVerifier
 from enikk_files.tools import SERVER_NAME
 from enikk_kernel.errors import EnikkError
 from enikk_kernel.logging import configure_logging

@@ -14,12 +14,12 @@ from enikk_contracts.credentials import CredentialName, CredentialRequest
 from enikk_contracts.routes import MCP_JWKS
 from enikk_core_client import CoreClient, FileTokenSource
 from enikk_core_client.credentials import wait_for_credentials
+from enikk_core_client.mcp_tokens import TokenVerifier
 from enikk_kernel.errors import EnikkError
 from enikk_kernel.logging import configure_logging
 from enikk_unity.app import create_app
 from enikk_unity.relay import SERVER_NAME, Relay
 from enikk_unity.settings import UnitySettings
-from enikk_unity.tokens import TokenVerifier
 from enikk_unity.upstream import UnityUpstream
 
 if TYPE_CHECKING:
