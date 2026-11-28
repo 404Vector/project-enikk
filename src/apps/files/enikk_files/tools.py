@@ -1,5 +1,6 @@
 """The file MCP tools (ADR-0055): put a thread's file into the owner's SFTPGo store, get
-one into the thread's tmp, list a folder, delete a file in the deletable folders. File
+one into the thread's tmp, list a folder, move a file, delete a file in the deletable
+folders. File
 bytes never pass through the tool results; only paths, sizes and times do."""
 
 from __future__ import annotations
@@ -74,6 +75,14 @@ def build_server(service: FileService, verifier: TokenVerifier) -> MCPServer:
         sizes and modified times."""
         claims, _ = await _caller(verifier, ctx, "file_list")
         return await _call(service.list_folder(claims.agent, folder))
+
+    @server.tool(annotations=WRITES)
+    async def file_move(source: StorePath, dest: StorePath, ctx: Context) -> dict[str, Any]:
+        """Move or rename one file inside the store. dest: the new store path; a path
+        ending in / is a folder that keeps the file name. Missing folders are created.
+        It never replaces a file that is already at dest, and never moves folders."""
+        claims, _ = await _caller(verifier, ctx, "file_move")
+        return await _call(service.move(claims.agent, source, dest))
 
     @server.tool(annotations=DELETES)
     async def file_delete(path: StorePath, ctx: Context) -> dict[str, Any]:
