@@ -3,8 +3,10 @@
 A thread's next task goes to the same Claude Code process instead of starting a new one
 and resuming from core's transcript. A live session is closed when it has been idle
 for ``idle``, when it is older than ``max_age`` (its MCP token, issued for the first
-task, must not expire under it), when its prompt changes, when a run on it fails, or to
-make room. Core's transcript stays the source: a closed session is resumed from it.
+task, must not expire under it), when its prompt or granted tools change, when a run on
+it fails, or to make room. The process keeps the tools and MCP servers it started with,
+so a definition that grants other tools needs a new one (I-14). Core's transcript stays
+the source: a closed session is resumed from it.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import contextlib
 import logging
 import shutil
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from enikk_kernel.models import FrozenModel
 
@@ -29,6 +31,15 @@ if TYPE_CHECKING:
     from enikk_runtime.model import SkillUse
 
 _log = logging.getLogger(__name__)
+
+
+class LiveKey(NamedTuple):
+    """What a live process was started with; a task with another key needs a new one."""
+
+    prompt: tuple[str, int, str]
+    """Name, version and model."""
+    tools: tuple[str, ...]
+    """The granted tools, sorted."""
 
 
 class LivePolicy(FrozenModel):
@@ -47,7 +58,7 @@ class LiveSession:
         current: CurrentJob,
         home: Path,
         cwd: Path,
-        prompt: tuple[str, int, str],
+        key: LiveKey,
         loaded: list[SkillUse],
         now: datetime,
     ) -> None:
@@ -56,8 +67,7 @@ class LiveSession:
         self.current = current
         self.home = home
         self.cwd = cwd
-        self.prompt = prompt
-        """Name, version and model the process started with."""
+        self.key = key
         self.loaded = loaded
         self.started_at = now
         self.last_used = now
@@ -69,16 +79,15 @@ class LivePool:
         self._policy = policy
         self._sessions: dict[uuid.UUID, LiveSession] = {}
 
-    def take(
-        self, session_id: uuid.UUID, prompt: tuple[str, int, str], now: datetime
-    ) -> LiveSession | None:
+    def take(self, session_id: uuid.UUID, key: LiveKey, now: datetime) -> LiveSession | None:
         """The live session to reuse, or ``None``. One that cannot serve is dropped."""
         live = self._sessions.get(session_id)
         if live is None:
             return None
-        if live.prompt != prompt or now - live.started_at >= _seconds(self._policy.max_age_seconds):
+        why = _stale(live, key, now, _seconds(self._policy.max_age_seconds))
+        if why is not None:
             self._sessions.pop(session_id, None)
-            self._closing(live, "prompt changed" if live.prompt != prompt else "too old")
+            self._closing(live, why)
             return None
         live.busy = True
         return live
@@ -126,6 +135,16 @@ async def close(live: LiveSession, why: str) -> None:
         await live.client.disconnect()
     shutil.rmtree(live.cwd, ignore_errors=True)
     shutil.rmtree(live.home, ignore_errors=True)
+
+
+def _stale(live: LiveSession, key: LiveKey, now: datetime, max_age: timedelta) -> str | None:
+    if live.key.prompt != key.prompt:
+        return "prompt changed"
+    if live.key.tools != key.tools:
+        return "granted tools changed"
+    if now - live.started_at >= max_age:
+        return "too old"
+    return None
 
 
 def _seconds(value: int) -> timedelta:
