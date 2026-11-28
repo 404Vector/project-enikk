@@ -172,6 +172,8 @@ async def test_a_change_of_granted_tools_starts_a_new_process(tmp_path: Path) ->
     old, new = _Client.made
     assert old.queries == ["hello", "hello"]
     assert old.disconnected
+    assert isinstance(old.options.mcp_servers, dict)
+    assert isinstance(new.options.mcp_servers, dict)
     assert "files" in old.options.mcp_servers
     assert "files" not in new.options.mcp_servers
     await engine.aclose()
