@@ -81,6 +81,7 @@ SELECTORS: Final = {
     Service.IMAGEGEN: "app.kubernetes.io/name=enikk-imagegen",
     Service.UNITY: "app.kubernetes.io/name=enikk-unity",
     Service.FILES: "app.kubernetes.io/name=enikk-files",
+    Service.LOCALLLM: "app.kubernetes.io/name=enikk-localllm",
     Service.AGENTGATEWAY: "app.kubernetes.io/name=enikk-agentgateway",
 }
 

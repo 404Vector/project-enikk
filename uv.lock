@@ -22,6 +22,7 @@ members = [
     "enikk-k8s-jobs",
     "enikk-kernel",
     "enikk-langfuse",
+    "enikk-localllm",
     "enikk-ops",
     "enikk-persistence-sql",
     "enikk-platform",
@@ -932,6 +933,29 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.30" },
     { name = "opentelemetry-sdk", specifier = ">=1.30" },
+]
+
+[[package]]
+name = "enikk-localllm"
+version = "0.1.0"
+source = { editable = "src/apps/localllm" }
+dependencies = [
+    { name = "enikk-kernel" },
+    { name = "httpx" },
+    { name = "mcp" },
+    { name = "pydantic" },
+    { name = "starlette" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "enikk-kernel", editable = "src/libs/kernel" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "mcp", specifier = ">=2.3" },
+    { name = "pydantic", specifier = ">=2.9" },
+    { name = "starlette", specifier = ">=0.40" },
+    { name = "uvicorn", specifier = ">=0.32" },
 ]
 
 [[package]]

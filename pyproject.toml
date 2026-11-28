@@ -94,6 +94,7 @@ known-first-party = [
     "enikk_imagegen",
     "enikk_unity",
     "enikk_files",
+    "enikk_localllm",
 ]
 
 # ---------------------------------------------------------------- mypy
@@ -134,6 +135,8 @@ files = [
     "src/apps/unity/tests",
     "src/apps/files/enikk_files",
     "src/apps/files/tests",
+    "src/apps/localllm/enikk_localllm",
+    "src/apps/localllm/tests",
 ]
 
 [tool.pydantic-mypy]
@@ -165,6 +168,7 @@ root_packages = [
     "enikk_imagegen",
     "enikk_unity",
     "enikk_files",
+    "enikk_localllm",
 ]
 include_external_packages = true
 
@@ -175,7 +179,7 @@ source_modules = ["enikk_kernel"]
 forbidden_modules = [
     "enikk_contracts", "enikk_core_domain", "enikk_core_client", "enikk_persistence_sql",
     "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
 [[tool.importlinter.contracts]]
@@ -185,7 +189,7 @@ source_modules = ["enikk_contracts"]
 forbidden_modules = [
     "enikk_core_domain", "enikk_core_client", "enikk_persistence_sql", "enikk_k8s_auth",
     "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
 [[tool.importlinter.contracts]]
@@ -195,7 +199,7 @@ source_modules = ["enikk_core_domain"]
 forbidden_modules = [
     "enikk_core_client", "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform",
     "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack",
-    "enikk_scheduler", "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_scheduler", "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
     "fastapi", "starlette", "uvicorn", "httpx", "typer", "yaml", "sqlalchemy", "alembic", "psycopg",
 ]
 
@@ -206,7 +210,7 @@ source_modules = ["enikk_core_client"]
 forbidden_modules = [
     "enikk_core_domain", "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform",
     "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
 [[tool.importlinter.contracts]]
@@ -216,7 +220,7 @@ source_modules = ["enikk_runtime"]
 forbidden_modules = [
     "enikk_core_domain", "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform",
     "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack",
-    "enikk_scheduler", "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_scheduler", "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
     "fastapi", "starlette", "uvicorn", "typer", "yaml", "sqlalchemy", "alembic", "psycopg",
 ]
 
@@ -230,7 +234,7 @@ source_modules = [
 ]
 forbidden_modules = [
     "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
 [[tool.importlinter.contracts]]
@@ -247,7 +251,7 @@ type = "forbidden"
 source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client", "enikk_k8s_auth",
     "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["sqlalchemy", "alembic", "psycopg"]
 allow_indirect_imports = true
@@ -257,7 +261,7 @@ name = "apps are independent of each other"
 type = "independence"
 modules = [
     "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
 [[tool.importlinter.contracts]]
@@ -279,7 +283,7 @@ source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client",
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime",
     "enikk_langfuse", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["claude_agent_sdk"]
 # The runtime app assembles engine-claude; only direct SDK imports are forbidden.
@@ -293,7 +297,7 @@ source_modules = [
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime",
     "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude",
     "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["slack_sdk", "aiohttp"]
 
@@ -306,7 +310,7 @@ source_modules = [
     "enikk_langfuse", "enikk_engine_claude", "enikk_ops", "enikk_runtime_claude",
     "enikk_connector_slack",
     "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["enikk_github"]
 
@@ -319,7 +323,7 @@ source_modules = [
     "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude",
     "enikk_connector_slack",
     "enikk_scheduler",
-    "enikk_imagegen", "enikk_unity", "enikk_files",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["jwt"]
 # The Claude Agent SDK depends on PyJWT; only direct imports are forbidden.

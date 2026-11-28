@@ -151,3 +151,35 @@ data:
                       targets:
                         - name: files
                           mcp: { host: "http://enikk-files.enikk.svc/mcp" }
+              - name: localllm
+                matches:
+                  - path: { pathPrefix: /mcp/localllm }
+                policies:
+                  # The laptop gives about 10 tokens per second and serves one call at a
+                  # time; the server allows 240 s per call plus 60 s of waiting (ADR-0056 §2).
+                  timeout:
+                    requestTimeout: 330s
+                    backendRequestTimeout: 320s
+                  mcpAuthentication:
+                    issuer: "enikk-core"
+                    audiences: ["enikk-agentgateway"]
+                    jwks: { url: "http://enikk-core.enikk.svc/v1/mcp/jwks" }
+                    mode: strict
+                    resourceMetadata: {}
+                  mcpAuthorization:
+                    # Ceiling for this server: the two local LLM tools (ADR-0056 §2).
+                    rules:
+                      - require: 'mcp.tool.name in ["local_chat", "local_models"]'
+                      - allow: '("localllm:" + mcp.tool.name) in jwt.tools'
+                  transformations:
+                    request:
+                      set:
+                        x-enikk-session-id: jwt.session
+                        x-enikk-task-id: jwt.task
+                        x-enikk-lease-id: jwt.lease
+                backends:
+                  - mcp:
+                      statefulMode: stateless
+                      targets:
+                        - name: localllm
+                          mcp: { host: "http://enikk-localllm.enikk.svc/mcp" }

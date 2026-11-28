@@ -40,6 +40,10 @@ tools:
     # file bytes never pass through the tool results (ADR-0055).
     - server: files
       allow: [file_put, file_get, file_list, file_delete]
+    # The owner's local LLM on their laptop over the tailnet: free, slow and often off;
+    # for simple work only (ADR-0056).
+    - server: localllm
+      allow: [local_chat, local_models]
   # SDK built-in tools, run in the engine's Landlock sandbox (ADR-0033, I-14). What the
   # web returns is untrusted input. No browser automation.
   builtin:
