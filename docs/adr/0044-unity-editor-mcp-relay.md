@@ -25,6 +25,7 @@
 ### 1. 서버
 - 새 앱 `enikk-unity`(`src/apps/unity`, 차트 `deploy/helm/unity`). gateway 의 `/mcp/unity` 로만 닿고, 엔진은 윈도우 주소를 모른다(I-05).
 - 윈도우 서버 주소와 기본 인스턴스는 차트 값(`upstreamUrl`, `instance`)이다.
+- 2026-11-28 소유자가 맥, 윈도우 PC, 파일 서버를 Tailscale 로 묶었다. 주소는 핫스팟의 `http://192.168.137.1:8765/mcp` 에서 tailnet 의 `https://omen-max-16.tailddb3a7.ts.net:8765/mcp` 로 바꿨다. 클러스터의 Pod 는 맥의 Tailscale 을 거쳐 이 이름을 풀고(MagicDNS) TLS 로 닿는다(같은 날 Pod 에서 `initialize` 200 확인). 핫스팟 조건은 없어지고, 맥과 PC 가 각자 tailnet 에 붙어 있으면 된다.
 - 새 비밀값 `unity.api-key`(윈도우의 `enikk-macbook` 라벨 키). 역할 바인딩은 `enikk-unity` 에 이것 하나만 준다(역할 `tool`, ADR-0043).
 
 ### 2. 세션과 인스턴스
@@ -38,7 +39,7 @@
 
 ### 4. 신뢰와 실패
 - 서버의 instructions 와 도구 결과는 신뢰하지 않는 입력이다. 중계 서버는 윈도우 서버의 instructions 를 넘기지 않고 자기 안내문을 쓴다.
-- 윈도우·핫스팟·에디터가 꺼져 있으면 도구 호출은 오류 결과(`isError`)로 끝난다. 중계 서버의 준비 상태는 윈도우와 상관없다.
+- 윈도우·핫스팟(2026-11-28 부터 Tailscale)·에디터가 꺼져 있으면 도구 호출은 오류 결과(`isError`)로 끝난다. 중계 서버의 준비 상태는 윈도우와 상관없다.
 
 ### 5. 토큰 검사
 - 클러스터는 NetworkPolicy 를 적용하지 않아(ADR-0033 남는 위험 2), 샌드박스의 셸에서도 `enikk-unity` 의 Service 에 gateway 를 거치지 않고 닿는다. 배포 뒤 셸에서 토큰 없이 도구 목록을 받는 것을 확인했다(2026-11-26). 중계 서버를 거치면 키를 몰라도 소유자 PC 에서 코드를 돌릴 수 있다.
@@ -55,7 +56,7 @@
 ## 결과
 
 - 키를 가진 `enikk-unity` 와 그 도구를 받은 세션은 소유자 PC 에서 코드를 돌릴 수 있다. 도구는 `enikk` 정의에만 있다.
-- 핫스팟 안의 통신은 HTTP 평문이다. 키와 내용은 핫스팟 암호(WPA2)가 지킨다.
+- 핫스팟 안의 통신은 HTTP 평문이다. 키와 내용은 핫스팟 암호(WPA2)가 지킨다. (2026-11-28 부터는 tailnet 위의 HTTPS 이고, WireGuard 와 TLS 가 지킨다.)
 - 소유자는 머지 뒤 `enikk-ops secret set unity.api-key` 와 `enikk-ops secret sync` 로 키를 넣는다. 그 전까지 서버는 키를 기다리며 준비되지 않는다.
 - 요청마다 `initialize` 가 하나 더 든다. 같은 LAN 안이라 지연은 작다.
 

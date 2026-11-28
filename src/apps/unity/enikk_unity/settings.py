@@ -13,8 +13,9 @@ from enikk_kernel.settings import ServiceSettings
 class UnitySettings(ServiceSettings, env_prefix="ENIKK_UNITY_"):
     core_url: str = "http://enikk-core.enikk.svc"
     token_file: Path = PROJECTED_TOKEN_FILE
-    upstream_url: str = "http://192.168.137.1:8765/mcp"
-    """The Unity MCP server on the owner's Windows PC, over its hotspot (ADR-0044)."""
+    upstream_url: str = "https://omen-max-16.tailddb3a7.ts.net:8765/mcp"
+    """The Unity MCP server on the owner's Windows PC, over the owner's tailnet
+    (ADR-0044 §1)."""
     instance: str = ""
     """Unity editor instance selected at the start of each Unity session; empty selects
     none."""
