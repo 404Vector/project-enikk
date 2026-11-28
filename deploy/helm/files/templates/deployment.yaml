@@ -52,6 +52,8 @@ spec:
               value: {{ .Values.account | quote }}
             - name: ENIKK_FILES_ACCESS
               value: {{ .Values.access | toJson | quote }}
+            - name: ENIKK_FILES_DELETABLE
+              value: {{ .Values.deletable | toJson | quote }}
             - name: ENIKK_FILES_MAX_FILE_MB
               value: {{ .Values.maxFileMb | quote }}
             - name: ENIKK_FILES_WORKSPACE

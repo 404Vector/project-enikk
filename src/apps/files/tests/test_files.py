@@ -34,7 +34,7 @@ ACCEPT = {"accept": "application/json, text/event-stream"}
 JWKS_URL = "http://core.test/v1/mcp/jwks"
 KID = "test-key"
 SIGNING_KEY = ec.generate_private_key(ec.SECP256R1())
-ALL_TOOLS = ["files:file_put", "files:file_get", "files:file_list"]
+ALL_TOOLS = ["files:file_put", "files:file_get", "files:file_list", "files:file_delete"]
 MB = 1024 * 1024
 WHEN = datetime(2026, 11, 28, 17, 0, tzinfo=UTC)
 ACCESS = {"enikk": [""], "rita": ["exchange"]}
@@ -79,6 +79,10 @@ class FakeStore:
         target.write_bytes(data)
         return len(data)
 
+    async def delete_file(self, path: str) -> None:
+        self.calls.append(("delete", path))
+        del self.files[path]
+
 
 def _own(tmp_path: Path, name: str = "hero.png", data: bytes = b"png-bytes") -> Path:
     path = tmp_path / "tmp" / str(SESSION) / name
@@ -88,7 +92,9 @@ def _own(tmp_path: Path, name: str = "hero.png", data: bytes = b"png-bytes") -> 
 
 
 def _service(tmp_path: Path, store: FakeStore, max_bytes: int = MB) -> FileService:
-    return FileService(store, Workspace(tmp_path), access=ACCESS, max_bytes=max_bytes)
+    return FileService(
+        store, Workspace(tmp_path), access=ACCESS, deletable=["exchange"], max_bytes=max_bytes
+    )
 
 
 # ---------------------------------------------------------------- service
@@ -161,6 +167,40 @@ async def test_get_refuses_folders_missing_and_large_files(tmp_path: Path) -> No
         await service.get("enikk", SESSION, "../etc/passwd")
 
 
+async def test_delete_only_files_inside_the_deletable_folders(tmp_path: Path) -> None:
+    store = FakeStore()
+    store.files["/exchange/test/a.txt"] = b"abc"
+    store.files["/exchange/test/sub/b.txt"] = b"b"
+    store.files["/private/notes.txt"] = b"x"
+    service = _service(tmp_path, store)
+    result = await service.delete("rita", "exchange/test/a.txt")
+    assert (result.path, result.size) == ("exchange/test/a.txt", 3)
+    assert "/exchange/test/a.txt" not in store.files
+    with pytest.raises(StoreRequestError, match="only files can be deleted"):
+        await service.delete("rita", "exchange/test/sub")
+    with pytest.raises(StoreRequestError, match="not found"):
+        await service.delete("rita", "exchange/test/a.txt")
+    with pytest.raises(StoreRequestError, match="outside your folders"):
+        await service.delete("rita", "private/notes.txt")
+    # enikk reaches the whole store, but deletes only inside exchange.
+    with pytest.raises(StoreRequestError, match="only inside exchange"):
+        await service.delete("enikk", "private/notes.txt")
+    with pytest.raises(StoreRequestError, match="only inside exchange"):
+        await service.delete("enikk", "exchange")
+    assert "/private/notes.txt" in store.files
+    assert "/exchange/test/sub/b.txt" in store.files
+    assert [c for c in store.calls if c[0] == "delete"] == [("delete", "/exchange/test/a.txt")]
+
+
+async def test_deleting_is_off_without_deletable_folders(tmp_path: Path) -> None:
+    store = FakeStore()
+    store.files["/exchange/a.txt"] = b"a"
+    service = FileService(store, Workspace(tmp_path), access=ACCESS, max_bytes=MB)
+    with pytest.raises(StoreRequestError, match="only inside none"):
+        await service.delete("enikk", "exchange/a.txt")
+    assert store.calls == []
+
+
 async def test_list_orders_folders_first(tmp_path: Path) -> None:
     store = FakeStore()
     store.files["/b.txt"] = b"1"
@@ -221,6 +261,19 @@ async def test_upload_streams_the_body_and_creates_parents(tmp_path: Path) -> No
     assert request.url.params["path"] == "/x/a.bin"
     assert request.url.params["mkdir_parents"] == "true"
     assert request.read() == b"0123456789"
+
+
+async def test_delete_removes_one_file() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, content=b'{"message":"ok"}')
+
+    await _api(httpx.MockTransport(handler)).delete_file("/exchange/a.txt")
+    assert seen[0].method == "DELETE"
+    assert seen[0].url.path == "/api/v2/user/files"
+    assert seen[0].url.params["path"] == "/exchange/a.txt"
 
 
 async def test_errors_carry_the_status_but_not_the_key() -> None:
@@ -328,7 +381,12 @@ def test_health_and_tools(mcp: tuple[TestClient, FakeStore]) -> None:
     assert client.get(HEALTH_PATH).json() == {"status": "ok"}
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     tools = client.post(MCP_PATH, json=body, headers=ACCEPT).json()["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {"file_put", "file_get", "file_list"}
+    assert {tool["name"] for tool in tools} == {
+        "file_put",
+        "file_get",
+        "file_list",
+        "file_delete",
+    }
 
 
 def test_put_over_mcp_checks_the_tokens_agent(

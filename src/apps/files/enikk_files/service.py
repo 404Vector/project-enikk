@@ -1,6 +1,7 @@
 """The file tools (ADR-0055): put a thread's file into the store, get one into the
-thread's tmp, list a folder. All agents share one SFTPGo account; what each agent may
-reach is decided here, by the folders the ``access`` setting gives it."""
+thread's tmp, list a folder, delete a file. All agents share one SFTPGo account; what
+each agent may reach is decided here, by the folders the ``access`` setting gives it.
+Deleting is allowed only inside the ``deletable`` folders as well (ADR-0055 §7)."""
 
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ class Store(Protocol):
 
     async def download(self, path: str, target: Path, *, max_bytes: int) -> int: ...
 
+    async def delete_file(self, path: str) -> None: ...
+
 
 class PutResult(FrozenModel):
     path: str
@@ -49,6 +52,11 @@ class GetResult(FrozenModel):
     modified_time: datetime | None
 
 
+class DeleteResult(FrozenModel):
+    path: str
+    size: int | None
+
+
 class ListResult(FrozenModel):
     folder: str
     entries: list[Entry]
@@ -61,6 +69,7 @@ class FileService:
         workspace: Workspace,
         *,
         access: Mapping[str, Sequence[str]],
+        deletable: Sequence[str] = (),
         max_bytes: int,
     ) -> None:
         self._store = store
@@ -69,6 +78,7 @@ class FileService:
             agent: tuple(parse(root, allow_root=True) for root in roots)
             for agent, roots in access.items()
         }
+        self._deletable = tuple(parse(root, allow_root=True) for root in deletable)
         self._max_bytes = max_bytes
 
     def _allow(self, agent: str, segments: tuple[str, ...]) -> None:
@@ -125,6 +135,30 @@ class FileService:
             raise StoreRequestError(str(exc)) from exc
         _log.info("get %s by %s bytes=%d", join(segments), agent, size)
         return GetResult(path=str(target), size=size, modified_time=found.modified_time)
+
+    async def delete(self, agent: str, path: str) -> DeleteResult:
+        """One file inside the agent's folders and the deletable folders. Folders are
+        never deleted."""
+        segments = self._parse(path)
+        self._allow(agent, segments)
+        if not any(
+            segments[: len(root)] == root and len(segments) > len(root) for root in self._deletable
+        ):
+            shown = ", ".join(join(root) or "/" for root in self._deletable) or "none"
+            raise StoreRequestError(f"{join(segments)}: files can be deleted only inside {shown}")
+        try:
+            found = await self._find(segments)
+            if found is None:
+                raise StoreRequestError(f"{join(segments)}: not found")
+            if found.kind != "file":
+                raise StoreRequestError(
+                    f"{join(segments)} is a {found.kind}; only files can be deleted"
+                )
+            await self._store.delete_file("/" + join(segments))
+        except StoreError as exc:
+            raise StoreRequestError(str(exc)) from exc
+        _log.info("delete %s by %s", join(segments), agent)
+        return DeleteResult(path=join(segments), size=found.size)
 
     async def list_folder(self, agent: str, folder: str) -> ListResult:
         segments = self._parse(folder, allow_root=True)

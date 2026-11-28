@@ -136,6 +136,17 @@ class SftpgoApi:
         if response.status_code not in {200, 201}:
             raise _failure("upload", response)
 
+    async def delete_file(self, path: str) -> None:
+        """One file. Never a folder: ``DELETE /user/dirs`` would remove its children too."""
+        try:
+            response = await self._http.delete(
+                f"{self._base}/user/files", params={"path": path}, headers=self._headers()
+            )
+        except httpx.HTTPError as exc:
+            raise StoreError(f"delete failed: {type(exc).__name__}") from exc
+        if response.status_code != 200:
+            raise _failure("delete", response)
+
     async def download(self, path: str, target: Path, *, max_bytes: int) -> int:
         """The file's bytes into ``target``, through a temporary file beside it."""
         partial = target.with_name(f".{target.name}.part")

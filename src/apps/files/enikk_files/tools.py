@@ -1,6 +1,6 @@
 """The file MCP tools (ADR-0055): put a thread's file into the owner's SFTPGo store, get
-one into the thread's tmp, list a folder. File bytes never pass through the tool
-results; only paths, sizes and times do."""
+one into the thread's tmp, list a folder, delete a file in the deletable folders. File
+bytes never pass through the tool results; only paths, sizes and times do."""
 
 from __future__ import annotations
 
@@ -30,6 +30,9 @@ SERVER: Final = "files"
 """The server name in task tokens (``files:<tool>``)."""
 WRITES: Final = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True
+)
+DELETES: Final = ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True
 )
 READS: Final = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 StorePath = Annotated[str, Field(max_length=2048)]
@@ -71,6 +74,14 @@ def build_server(service: FileService, verifier: TokenVerifier) -> MCPServer:
         sizes and modified times."""
         claims, _ = await _caller(verifier, ctx, "file_list")
         return await _call(service.list_folder(claims.agent, folder))
+
+    @server.tool(annotations=DELETES)
+    async def file_delete(path: StorePath, ctx: Context) -> dict[str, Any]:
+        """Delete one file from the store. It cannot be undone. Only files inside the
+        folders where deleting is allowed (exchange by default); folders are never
+        deleted."""
+        claims, _ = await _caller(verifier, ctx, "file_delete")
+        return await _call(service.delete(claims.agent, path))
 
     return server
 
