@@ -1,6 +1,6 @@
 """The file tools (ADR-0055): put a thread's file into the store, get one into the
-thread's tmp, list a folder. Each call acts as the calling agent's SFTPGo user, so
-SFTPGo's own permissions decide what that agent may reach."""
+thread's tmp, list a folder. All agents share one SFTPGo account; what each agent may
+reach is decided here, by the folders the ``access`` setting gives it."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from enikk_kernel.models import FrozenModel
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from enikk_files.files import Workspace
@@ -28,16 +28,16 @@ class StoreRequestError(EnikkError):
 
 
 class Store(Protocol):
-    async def list_dir(self, user: str, path: str) -> list[Entry]: ...
+    async def list_dir(self, path: str) -> list[Entry]: ...
 
-    async def upload(self, user: str, path: str, source: Path, size: int) -> None: ...
+    async def upload(self, path: str, source: Path, size: int) -> None: ...
 
-    async def download(self, user: str, path: str, target: Path, *, max_bytes: int) -> int: ...
+    async def download(self, path: str, target: Path, *, max_bytes: int) -> int: ...
 
 
 class PutResult(FrozenModel):
     path: str
-    """In the agent's SFTPGo home."""
+    """In the store."""
     size: int
     replaced: bool
 
@@ -60,28 +60,35 @@ class FileService:
         store: Store,
         workspace: Workspace,
         *,
-        users: Mapping[str, str],
+        access: Mapping[str, Sequence[str]],
         max_bytes: int,
     ) -> None:
         self._store = store
         self._workspace = workspace
-        self._users = dict(users)
+        self._access = {
+            agent: tuple(parse(root, allow_root=True) for root in roots)
+            for agent, roots in access.items()
+        }
         self._max_bytes = max_bytes
 
-    def user_of(self, agent: str) -> str:
-        user = self._users.get(agent)
-        if user is None:
-            raise StoreRequestError(f"agent '{agent}' has no file store user")
-        return user
+    def _allow(self, agent: str, segments: tuple[str, ...]) -> None:
+        """Refuse a path outside every folder the agent is given."""
+        roots = self._access.get(agent)
+        if not roots:
+            raise StoreRequestError(f"agent '{agent}' has no access to the file store")
+        if any(segments[: len(root)] == root for root in roots):
+            return
+        shown = ", ".join(join(root) or "/" for root in roots)
+        raise StoreRequestError(f"{join(segments) or '/'}: outside your folders ({shown})")
 
     async def put(
         self, agent: str, session: uuid.UUID, path: str, dest: str, *, overwrite: bool
     ) -> PutResult:
-        user = self.user_of(agent)
         source, size = self._workspace.source(session, path, max_bytes=self._max_bytes)
         segments = self._destination(dest, source.name)
+        self._allow(agent, segments)
         try:
-            existing = await self._find(user, segments)
+            existing = await self._find(segments)
             if existing is not None:
                 if existing.kind != "file":
                     raise StoreRequestError(f"{join(segments)} exists and is a {existing.kind}")
@@ -89,17 +96,17 @@ class FileService:
                     raise StoreRequestError(
                         f"{join(segments)} already exists; pass overwrite=true to replace it"
                     )
-            await self._store.upload(user, "/" + join(segments), source, size)
+            await self._store.upload("/" + join(segments), source, size)
         except StoreError as exc:
             raise StoreRequestError(str(exc)) from exc
-        _log.info("put %s as %s bytes=%d", join(segments), user, size)
+        _log.info("put %s by %s bytes=%d", join(segments), agent, size)
         return PutResult(path=join(segments), size=size, replaced=existing is not None)
 
     async def get(self, agent: str, session: uuid.UUID, path: str) -> GetResult:
-        user = self.user_of(agent)
         segments = self._parse(path)
+        self._allow(agent, segments)
         try:
-            found = await self._find(user, segments)
+            found = await self._find(segments)
             if found is None:
                 raise StoreRequestError(f"{join(segments)}: not found")
             if found.kind != "file":
@@ -112,27 +119,27 @@ class FileService:
                 )
             target = self._workspace.target(session, segments)
             size = await self._store.download(
-                user, "/" + join(segments), target, max_bytes=self._max_bytes
+                "/" + join(segments), target, max_bytes=self._max_bytes
             )
         except StoreError as exc:
             raise StoreRequestError(str(exc)) from exc
-        _log.info("get %s as %s bytes=%d", join(segments), user, size)
+        _log.info("get %s by %s bytes=%d", join(segments), agent, size)
         return GetResult(path=str(target), size=size, modified_time=found.modified_time)
 
     async def list_folder(self, agent: str, folder: str) -> ListResult:
-        user = self.user_of(agent)
         segments = self._parse(folder, allow_root=True)
+        self._allow(agent, segments)
         try:
-            entries = await self._store.list_dir(user, "/" + join(segments))
+            entries = await self._store.list_dir("/" + join(segments))
         except NotFoundError as exc:
             raise StoreRequestError(f"{join(segments) or '/'}: no such folder") from exc
         except StoreError as exc:
             raise StoreRequestError(str(exc)) from exc
         return ListResult(folder=join(segments), entries=sorted(entries, key=_order))
 
-    async def _find(self, user: str, segments: tuple[str, ...]) -> Entry | None:
+    async def _find(self, segments: tuple[str, ...]) -> Entry | None:
         try:
-            entries = await self._store.list_dir(user, "/" + join(segments[:-1]))
+            entries = await self._store.list_dir("/" + join(segments[:-1]))
         except NotFoundError:
             return None
         return next((entry for entry in entries if entry.name == segments[-1]), None)

@@ -16,10 +16,15 @@ coreTokenSeconds: 3600
 # SFTPGo's REST API on the owner's tailnet (ADR-0055 §1). Pods reach it through the
 # Mac's Tailscale.
 apiUrl: https://desktop-ryzen5600gt-3060ti.tailddb3a7.ts.net:10001/api/v2
-# SFTPGo user each agent acts as (ADR-0055 §2). An agent not listed gets no access.
-users:
-  enikk: enikk
-  rita: rita
+# All agents share one SFTPGo account through one API key (ADR-0055 §2). Leave empty
+# when the key belongs to that account; set the account's name when the key is bound
+# to no user.
+account: ""
+# Folders each agent may reach ("" is the whole store). The file server enforces this;
+# an agent not listed gets no access.
+access:
+  enikk: [""]
+  rita: ["exchange"]
 # Largest file one call may move, either way.
 maxFileMb: 500
 

@@ -37,23 +37,23 @@ SIGNING_KEY = ec.generate_private_key(ec.SECP256R1())
 ALL_TOOLS = ["files:file_put", "files:file_get", "files:file_list"]
 MB = 1024 * 1024
 WHEN = datetime(2026, 11, 28, 17, 0, tzinfo=UTC)
-USERS = {"enikk": "enikk", "rita": "rita"}
+ACCESS = {"enikk": [""], "rita": ["exchange"]}
 
 
 class FakeStore:
-    """SFTPGo in memory: files by (user, absolute path)."""
+    """The shared SFTPGo account in memory: files by absolute path."""
 
     def __init__(self) -> None:
-        self.files: dict[tuple[str, str], bytes] = {}
-        self.calls: list[tuple[str, str, str]] = []
+        self.files: dict[str, bytes] = {}
+        self.calls: list[tuple[str, str]] = []
 
-    async def list_dir(self, user: str, path: str) -> list[Entry]:
-        self.calls.append(("list", user, path))
+    async def list_dir(self, path: str) -> list[Entry]:
+        self.calls.append(("list", path))
         prefix = path.rstrip("/") + "/"
         names: dict[str, Entry] = {}
         found_dir = path == "/"
-        for (owner, name), data in self.files.items():
-            if owner != user or not name.startswith(prefix):
+        for name, data in self.files.items():
+            if not name.startswith(prefix):
                 continue
             found_dir = True
             rest = name[len(prefix) :].split("/")
@@ -67,15 +67,15 @@ class FakeStore:
             raise NotFoundError("list: 404")
         return list(names.values())
 
-    async def upload(self, user: str, path: str, source: Path, size: int) -> None:
-        self.calls.append(("upload", user, path))
+    async def upload(self, path: str, source: Path, size: int) -> None:
+        self.calls.append(("upload", path))
         data = source.read_bytes()
         assert len(data) == size
-        self.files[(user, path)] = data
+        self.files[path] = data
 
-    async def download(self, user: str, path: str, target: Path, *, max_bytes: int) -> int:
-        self.calls.append(("download", user, path))
-        data = self.files[(user, path)]
+    async def download(self, path: str, target: Path, *, max_bytes: int) -> int:
+        self.calls.append(("download", path))
+        data = self.files[path]
         target.write_bytes(data)
         return len(data)
 
@@ -88,13 +88,13 @@ def _own(tmp_path: Path, name: str = "hero.png", data: bytes = b"png-bytes") -> 
 
 
 def _service(tmp_path: Path, store: FakeStore, max_bytes: int = MB) -> FileService:
-    return FileService(store, Workspace(tmp_path), users=USERS, max_bytes=max_bytes)
+    return FileService(store, Workspace(tmp_path), access=ACCESS, max_bytes=max_bytes)
 
 
 # ---------------------------------------------------------------- service
 
 
-async def test_put_acts_as_the_agents_user(tmp_path: Path) -> None:
+async def test_put_into_an_allowed_folder(tmp_path: Path) -> None:
     store = FakeStore()
     _own(tmp_path)
     result = await _service(tmp_path, store).put(
@@ -102,16 +102,27 @@ async def test_put_acts_as_the_agents_user(tmp_path: Path) -> None:
     )
     assert result.path == "exchange/to-unity/hero.png"
     assert result.replaced is False
-    assert ("rita", "/exchange/to-unity/hero.png") in store.files
-    assert all(user == "rita" for _, user, _ in store.calls)
+    assert "/exchange/to-unity/hero.png" in store.files
 
 
-async def test_an_agent_without_a_user_is_refused(tmp_path: Path) -> None:
+async def test_each_agent_reaches_only_its_folders(tmp_path: Path) -> None:
+    store = FakeStore()
+    store.files["/private/notes.txt"] = b"x"
+    service = _service(tmp_path, store)
     _own(tmp_path)
-    with pytest.raises(StoreRequestError, match="no file store user"):
-        await _service(tmp_path, FakeStore()).put(
-            "arcana", SESSION, "hero.png", "", overwrite=False
-        )
+    with pytest.raises(StoreRequestError, match=r"outside your folders \(exchange\)"):
+        await service.put("rita", SESSION, "hero.png", "private/", overwrite=False)
+    with pytest.raises(StoreRequestError, match="outside your folders"):
+        await service.get("rita", SESSION, "private/notes.txt")
+    with pytest.raises(StoreRequestError, match="outside your folders"):
+        await service.list_folder("rita", "")
+    with pytest.raises(StoreRequestError, match="outside your folders"):
+        await service.put("rita", SESSION, "hero.png", "exchange-x/a.png", overwrite=False)
+    with pytest.raises(StoreRequestError, match="no access"):
+        await service.list_folder("arcana", "exchange")
+    assert store.calls == []
+    listed = await service.list_folder("enikk", "")
+    assert [entry.name for entry in listed.entries] == ["private"]
 
 
 async def test_an_existing_file_is_replaced_only_when_asked(tmp_path: Path) -> None:
@@ -124,12 +135,12 @@ async def test_an_existing_file_is_replaced_only_when_asked(tmp_path: Path) -> N
     _own(tmp_path, data=b"new")
     result = await service.put("enikk", SESSION, "hero.png", "a/hero.png", overwrite=True)
     assert result.replaced is True
-    assert store.files[("enikk", "/a/hero.png")] == b"new"
+    assert store.files["/a/hero.png"] == b"new"
 
 
 async def test_get_downloads_into_the_threads_files_folder(tmp_path: Path) -> None:
     store = FakeStore()
-    store.files[("rita", "/exchange/from-unity/shot.png")] = b"shot"
+    store.files["/exchange/from-unity/shot.png"] = b"shot"
     result = await _service(tmp_path, store).get("rita", SESSION, "exchange/from-unity/shot.png")
     expected = tmp_path / "tmp" / str(SESSION) / "files" / "exchange" / "from-unity" / "shot.png"
     assert result.path == str(expected)
@@ -138,7 +149,7 @@ async def test_get_downloads_into_the_threads_files_folder(tmp_path: Path) -> No
 
 async def test_get_refuses_folders_missing_and_large_files(tmp_path: Path) -> None:
     store = FakeStore()
-    store.files[("enikk", "/sub/a.bin")] = b"x" * 10
+    store.files["/sub/a.bin"] = b"x" * 10
     service = _service(tmp_path, store, max_bytes=5)
     with pytest.raises(StoreRequestError, match="folder"):
         await service.get("enikk", SESSION, "sub")
@@ -152,8 +163,8 @@ async def test_get_refuses_folders_missing_and_large_files(tmp_path: Path) -> No
 
 async def test_list_orders_folders_first(tmp_path: Path) -> None:
     store = FakeStore()
-    store.files[("enikk", "/b.txt")] = b"1"
-    store.files[("enikk", "/a/c.txt")] = b"2"
+    store.files["/b.txt"] = b"1"
+    store.files["/a/c.txt"] = b"2"
     listed = await _service(tmp_path, store).list_folder("enikk", "")
     assert [(e.name, e.kind) for e in listed.entries] == [("a", "folder"), ("b.txt", "file")]
     with pytest.raises(StoreRequestError, match="no such folder"):
@@ -163,13 +174,16 @@ async def test_list_orders_folders_first(tmp_path: Path) -> None:
 # ---------------------------------------------------------------- SFTPGo REST client
 
 
-def _api(handler: httpx.MockTransport) -> SftpgoApi:
+def _api(handler: httpx.MockTransport, account: str = "") -> SftpgoApi:
     return SftpgoApi(
-        httpx.AsyncClient(transport=handler), "https://store.test/api/v2", SecretStr("k1")
+        httpx.AsyncClient(transport=handler),
+        "https://store.test/api/v2",
+        SecretStr("k1"),
+        account=account,
     )
 
 
-async def test_the_key_acts_as_the_user_and_listing_is_parsed() -> None:
+async def test_the_key_and_listing() -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -180,12 +194,14 @@ async def test_the_key_acts_as_the_user_and_listing_is_parsed() -> None:
         ]
         return httpx.Response(200, content=pydantic_core.to_json(body))
 
-    entries = await _api(httpx.MockTransport(handler)).list_dir("rita", "/exchange")
+    entries = await _api(httpx.MockTransport(handler)).list_dir("/exchange")
     assert [(e.name, e.kind, e.size) for e in entries] == [
         ("d", "folder", None),
         ("f.png", "file", 3),
     ]
-    assert seen[0].headers["x-sftpgo-api-key"] == "k1.rita"
+    assert seen[0].headers["x-sftpgo-api-key"] == "k1"
+    await _api(httpx.MockTransport(handler), account="enikk").list_dir("/")
+    assert seen[1].headers["x-sftpgo-api-key"] == "k1.enikk"
     assert seen[0].url.path == "/api/v2/user/dirs"
     assert seen[0].url.params["path"] == "/exchange"
 
@@ -199,7 +215,7 @@ async def test_upload_streams_the_body_and_creates_parents(tmp_path: Path) -> No
         seen.append(request)
         return httpx.Response(201, content=b'{"message":"ok"}')
 
-    await _api(httpx.MockTransport(handler)).upload("enikk", "/x/a.bin", source, 10)
+    await _api(httpx.MockTransport(handler)).upload("/x/a.bin", source, 10)
     request = seen[0]
     assert request.url.path == "/api/v2/user/files/upload"
     assert request.url.params["path"] == "/x/a.bin"
@@ -212,7 +228,7 @@ async def test_errors_carry_the_status_but_not_the_key() -> None:
         return httpx.Response(403, content=b'{"message":"","error":"permission denied"}')
 
     with pytest.raises(StoreError) as caught:
-        await _api(httpx.MockTransport(handler)).list_dir("rita", "/")
+        await _api(httpx.MockTransport(handler)).list_dir("/")
     assert "403 permission denied" in str(caught.value)
     assert "k1" not in str(caught.value)
 
@@ -222,7 +238,7 @@ async def test_a_404_is_not_found() -> None:
         return httpx.Response(404, content=b'{"message":"not found"}')
 
     with pytest.raises(NotFoundError):
-        await _api(httpx.MockTransport(handler)).list_dir("rita", "/nope")
+        await _api(httpx.MockTransport(handler)).list_dir("/nope")
 
 
 async def test_download_streams_and_stops_at_the_limit(tmp_path: Path) -> None:
@@ -230,10 +246,10 @@ async def test_download_streams_and_stops_at_the_limit(tmp_path: Path) -> None:
         return httpx.Response(200, content=b"abcdef")
 
     api = _api(httpx.MockTransport(handler))
-    assert await api.download("enikk", "/f", tmp_path / "out", max_bytes=10) == 6
+    assert await api.download("/f", tmp_path / "out", max_bytes=10) == 6
     assert (tmp_path / "out").read_bytes() == b"abcdef"
     with pytest.raises(StoreError, match="larger than"):
-        await api.download("enikk", "/f", tmp_path / "small", max_bytes=3)
+        await api.download("/f", tmp_path / "small", max_bytes=3)
     assert not (tmp_path / "small").exists()
 
 
@@ -315,16 +331,19 @@ def test_health_and_tools(mcp: tuple[TestClient, FakeStore]) -> None:
     assert {tool["name"] for tool in tools} == {"file_put", "file_get", "file_list"}
 
 
-def test_put_over_mcp_uses_the_tokens_agent(
+def test_put_over_mcp_checks_the_tokens_agent(
     mcp: tuple[TestClient, FakeStore], tmp_path: Path
 ) -> None:
     client, store = mcp
     _own(tmp_path)
     put = _call(client, "file_put", {"path": "hero.png", "dest": "exchange/"}, _token())
     assert put["isError"] is False
-    assert ("rita", "/exchange/hero.png") in store.files
+    assert "/exchange/hero.png" in store.files
+    refused = _call(client, "file_put", {"path": "hero.png", "dest": "x/"}, _token())
+    assert refused["isError"] is True
     put = _call(client, "file_put", {"path": "hero.png", "dest": "x/"}, _token(agent="enikk"))
-    assert ("enikk", "/x/hero.png") in store.files
+    assert put["isError"] is False
+    assert "/x/hero.png" in store.files
 
 
 def test_without_a_valid_token_nothing_moves(mcp: tuple[TestClient, FakeStore]) -> None:

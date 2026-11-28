@@ -48,8 +48,10 @@ spec:
               value: {{ .Values.coreUrl | quote }}
             - name: ENIKK_FILES_API_URL
               value: {{ .Values.apiUrl | quote }}
-            - name: ENIKK_FILES_USERS
-              value: {{ .Values.users | toJson | quote }}
+            - name: ENIKK_FILES_ACCOUNT
+              value: {{ .Values.account | quote }}
+            - name: ENIKK_FILES_ACCESS
+              value: {{ .Values.access | toJson | quote }}
             - name: ENIKK_FILES_MAX_FILE_MB
               value: {{ .Values.maxFileMb | quote }}
             - name: ENIKK_FILES_WORKSPACE

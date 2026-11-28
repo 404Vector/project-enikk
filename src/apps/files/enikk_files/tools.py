@@ -37,9 +37,9 @@ def build_server(service: FileService, verifier: TokenVerifier) -> MCPServer:
     server = MCPServer(
         SERVER_NAME,
         instructions=(
-            "The owner's file store (SFTPGo on the owner's tailnet, ADR-0055). Each call "
-            "acts as your own store user; paths are in that user's home, e.g. "
-            "exchange/to-unity/hero.png. The owner's Windows PC sees the same store, so "
+            "The owner's file store (SFTPGo on the owner's tailnet, ADR-0055). Paths are "
+            "in the store, e.g. exchange/to-unity/hero.png; you reach only the folders you "
+            "are given. The owner's Windows PC sees the same store, so "
             "the Unity tools can read and write it there. File bytes never pass through "
             "tool results."
         ),
@@ -65,7 +65,7 @@ def build_server(service: FileService, verifier: TokenVerifier) -> MCPServer:
 
     @server.tool(annotations=READS)
     async def file_list(ctx: Context, folder: StorePath = "") -> dict[str, Any]:
-        """List one folder of the store (empty: the top of your home): names, kinds,
+        """List one folder of the store (empty: the top): names, kinds,
         sizes and modified times."""
         claims, _ = await _caller(verifier, ctx, "file_list")
         return await _call(service.list_folder(claims.agent, folder))
