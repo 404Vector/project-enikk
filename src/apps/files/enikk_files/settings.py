@@ -15,8 +15,14 @@ class FilesSettings(ServiceSettings, env_prefix="ENIKK_FILES_"):
     token_file: Path = PROJECTED_TOKEN_FILE
     api_url: str = "https://desktop-ryzen5600gt-3060ti.tailddb3a7.ts.net:10001/api/v2"
     """SFTPGo's REST API on the owner's tailnet (ADR-0055 §1)."""
-    users: dict[str, str] = Field(default_factory=lambda: {"enikk": "enikk", "rita": "rita"})
-    """SFTPGo user each agent acts as. An agent not listed gets no access."""
+    account: str = ""
+    """SFTPGo user to act as when the API key is bound to no user; empty when the key
+    belongs to the shared account."""
+    access: dict[str, list[str]] = Field(
+        default_factory=lambda: {"enikk": [""], "rita": ["exchange"]}
+    )
+    """Folders each agent may reach ("" is the whole store). An agent not listed gets
+    no access (ADR-0055 §2)."""
     max_file_mb: int = Field(default=500, ge=1, le=10240)
     """Largest file one call may move, either way."""
     request_seconds: float = Field(default=600.0, gt=0)

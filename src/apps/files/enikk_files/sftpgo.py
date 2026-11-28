@@ -1,7 +1,7 @@
 """SFTPGo's REST API for the calls the file tools need (ADR-0055 §2).
 
-One API key that no user owns acts for a user when ``.<username>`` is appended to it,
-so the server reaches SFTPGo as the agent that called (``enikk``, ``rita``). Uploads
+All agents share one SFTPGo account through one API key. A key bound to that user is
+sent as it is; a key bound to no user needs ``.<username>`` (``account``). Uploads
 stream the file as the request body; downloads stream to a file.
 """
 
@@ -89,18 +89,22 @@ def _failure(what: str, response: httpx.Response) -> StoreError:
 
 
 class SftpgoApi:
-    def __init__(self, http: httpx.AsyncClient, base_url: str, api_key: SecretStr) -> None:
+    def __init__(
+        self, http: httpx.AsyncClient, base_url: str, api_key: SecretStr, *, account: str = ""
+    ) -> None:
         self._http = http
         self._base = base_url.rstrip("/")
         self._key = api_key
+        self._account = account
 
-    def _headers(self, user: str) -> dict[str, str]:
-        return {KEY_HEADER: f"{self._key.get_secret_value()}.{user}"}
+    def _headers(self) -> dict[str, str]:
+        key = self._key.get_secret_value()
+        return {KEY_HEADER: f"{key}.{self._account}" if self._account else key}
 
-    async def list_dir(self, user: str, path: str) -> list[Entry]:
+    async def list_dir(self, path: str) -> list[Entry]:
         try:
             response = await self._http.get(
-                f"{self._base}/user/dirs", params={"path": path}, headers=self._headers(user)
+                f"{self._base}/user/dirs", params={"path": path}, headers=self._headers()
             )
         except httpx.HTTPError as exc:
             raise StoreError(f"list failed: {type(exc).__name__}") from exc
@@ -111,10 +115,10 @@ class SftpgoApi:
         except ValidationError as exc:
             raise StoreError("list: unexpected response") from exc
 
-    async def upload(self, user: str, path: str, source: Path, size: int) -> None:
+    async def upload(self, path: str, source: Path, size: int) -> None:
         """The file at ``path``, its folders created; an existing file is replaced."""
         headers = {
-            **self._headers(user),
+            **self._headers(),
             "content-type": "application/octet-stream",
             "content-length": str(size),
         }
@@ -132,7 +136,7 @@ class SftpgoApi:
         if response.status_code not in {200, 201}:
             raise _failure("upload", response)
 
-    async def download(self, user: str, path: str, target: Path, *, max_bytes: int) -> int:
+    async def download(self, path: str, target: Path, *, max_bytes: int) -> int:
         """The file's bytes into ``target``, through a temporary file beside it."""
         partial = target.with_name(f".{target.name}.part")
         written = 0
@@ -141,7 +145,7 @@ class SftpgoApi:
                 "GET",
                 f"{self._base}/user/files",
                 params={"path": path},
-                headers=self._headers(user),
+                headers=self._headers(),
             ) as response:
                 if response.status_code != 200:
                     await response.aread()

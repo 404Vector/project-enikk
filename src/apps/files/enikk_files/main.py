@@ -39,19 +39,19 @@ def main() -> None:
         key = asyncio.run(_credential(settings))
         http = httpx.AsyncClient(timeout=settings.request_seconds)
         service = FileService(
-            SftpgoApi(http, settings.api_url, key),
+            SftpgoApi(http, settings.api_url, key, account=settings.account),
             Workspace(settings.workspace),
-            users=settings.users,
+            access=settings.access,
             max_bytes=settings.max_file_mb * 1024 * 1024,
         )
         verifier = TokenVerifier(http, settings.core_url.rstrip("/") + MCP_JWKS)
         app = create_app(service, verifier, allowed_hosts=settings.allowed_hosts)
         _log.info(
-            "starting %s port=%d api=%s users=%s max_file_mb=%d",
+            "starting %s port=%d api=%s access=%s max_file_mb=%d",
             SERVER_NAME,
             settings.port,
             settings.api_url,
-            ",".join(f"{a}={u}" for a, u in settings.users.items()),
+            ";".join(f"{a}={','.join(r) or '/'}" for a, r in settings.access.items()),
             settings.max_file_mb,
         )
         uvicorn.run(app, host=settings.host, port=settings.port, log_config=None)
