@@ -48,7 +48,7 @@ from enikk_engine_claude import github_access, kube_access, sandbox
 from enikk_engine_claude.audit import audit_hooks
 from enikk_engine_claude.current import CurrentJob
 from enikk_engine_claude.failures import RunTrace, failure_of_exception, failure_of_result
-from enikk_engine_claude.live import LivePolicy, LivePool, LiveSession
+from enikk_engine_claude.live import LiveKey, LivePolicy, LivePool, LiveSession
 from enikk_engine_claude.mcp_gateway import ENV_TOKEN as MCP_ENV_TOKEN
 from enikk_engine_claude.mcp_gateway import gateway_tools
 from enikk_engine_claude.platform_tools import SERVER as PLATFORM_SERVER
@@ -216,7 +216,10 @@ class ClaudeEngine:
         """Run ``job`` in its thread's live Claude process, starting one if there is none.
         Anything unusual falls back to a process for this task alone (``_run_once``)."""
         pool.sweep(_now())
-        key = (job.prompt.name, job.prompt.version, job.prompt.model)
+        key = LiveKey(
+            (job.prompt.name, job.prompt.version, job.prompt.model),
+            tuple(sorted(set(self._granted(job)))),
+        )
         live = pool.take(job.session_id, key, _now())
         opened = live is None
         if live is None:
@@ -261,7 +264,7 @@ class ClaudeEngine:
             return await self._run_once(job)
         raise EngineError(failure.reason, retryable=failure.retryable)
 
-    async def _open_live(self, job: EngineJob, key: tuple[str, int, str]) -> LiveSession:
+    async def _open_live(self, job: EngineJob, key: LiveKey) -> LiveSession:
         # Each process gets its own directories: the previous process of the thread may
         # still be closing in the background and removes only its own.
         name = f"{job.session_id}-{uuid.uuid4().hex[:8]}"
@@ -285,7 +288,7 @@ class ClaudeEngine:
             current=current,
             home=home,
             cwd=cwd,
-            prompt=key,
+            key=key,
             loaded=loaded,
             now=_now(),
         )

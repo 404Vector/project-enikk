@@ -11,8 +11,9 @@ import pytest
 from claude_agent_sdk import AssistantMessage, ResultMessage, SystemMessage, TextBlock
 from pydantic import SecretStr
 
+from enikk_contracts.agents import McpToolGrant, ToolPolicy
 from enikk_engine_claude.engine import ClaudeEngine, ClaudeEngineConfig
-from enikk_engine_claude.live import LivePolicy, LivePool, LiveSession
+from enikk_engine_claude.live import LiveKey, LivePolicy, LivePool, LiveSession
 from enikk_runtime.errors import EngineError
 from enikk_runtime.model import EngineJob, ResolvedPrompt
 from enikk_runtime.testing import definition
@@ -85,14 +86,21 @@ def _result(**overrides: Any) -> ResultMessage:  # noqa: ANN401
     return ResultMessage(**fields)
 
 
-def _job(session: uuid.UUID, *, version: int = 1, text: str = "hello") -> EngineJob:
+def _job(
+    session: uuid.UUID,
+    *,
+    version: int = 1,
+    text: str = "hello",
+    mcp: tuple[McpToolGrant, ...] = (),
+) -> EngineJob:
     return EngineJob(
         task_id=uuid.uuid4(),
         lease_id=uuid.uuid4(),
         attempt=1,
         session_id=session,
         engine_session_id=None,
-        definition=definition(),
+        definition=definition().model_copy(update={"tools": ToolPolicy(mcp=mcp)}),
+        mcp_token=SecretStr("mcp-token") if mcp else None,
         prompt=ResolvedPrompt(
             name="enikk", version=version, text="You are enikk.", model="claude-test-1"
         ),
@@ -113,7 +121,10 @@ def _engine(tmp_path: Path, *, fail: bool = False) -> ClaudeEngine:
     _Client.made = []
     return ClaudeEngine(
         config=ClaudeEngineConfig(
-            workdir=tmp_path / "work", scratch_dir=tmp_path / "scratch", live=LivePolicy()
+            workdir=tmp_path / "work",
+            scratch_dir=tmp_path / "scratch",
+            live=LivePolicy(),
+            mcp_gateway="http://gateway",
         ),
         oauth_token=SecretStr("sk-ant-oat-test"),
         transcripts=_Transcripts(),  # type: ignore[arg-type]
@@ -148,6 +159,26 @@ async def test_threads_and_prompt_versions_get_their_own_process(tmp_path: Path)
     await engine.aclose()
 
 
+async def test_a_change_of_granted_tools_starts_a_new_process(tmp_path: Path) -> None:
+    """The process keeps the MCP servers it started with; when the definition grants
+    other tools, the next task must not run in it (I-14)."""
+    engine = _engine(tmp_path)
+    session = uuid.uuid4()
+    files = (McpToolGrant(server="files", allow=("file_get",)),)
+    await engine.run(_job(session, mcp=files))
+    await engine.run(_job(session, mcp=files))
+    await engine.run(_job(session))
+    await asyncio.sleep(0)
+    old, new = _Client.made
+    assert old.queries == ["hello", "hello"]
+    assert old.disconnected
+    assert isinstance(old.options.mcp_servers, dict)
+    assert isinstance(new.options.mcp_servers, dict)
+    assert "files" in old.options.mcp_servers
+    assert "files" not in new.options.mcp_servers
+    await engine.aclose()
+
+
 async def test_a_failed_run_closes_the_process_and_falls_back(tmp_path: Path) -> None:
     """A new live process that never answered hands the task to a one-off run."""
     engine = _engine(tmp_path, fail=True)
@@ -174,7 +205,7 @@ async def test_idle_sessions_are_closed(tmp_path: Path) -> None:
             current=current,
             home=home,
             cwd=cwd,
-            prompt=("enikk", 1, "m"),
+            key=LiveKey(("enikk", 1, "m"), ()),
             loaded=[],
             now=now + at,
         )
