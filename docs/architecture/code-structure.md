@@ -35,6 +35,7 @@ src/
 │  ├─ core/            enikk_core           enikk-core: API 서버(FastAPI), 유스케이스, 조립 지점
 │  ├─ connector-slack/ enikk_connector_slack Slack Socket Mode 커넥터
 │  ├─ runtime-claude/  enikk_runtime_claude 런타임 프레임워크 + Claude 엔진 조립
+│  ├─ runtime-openai/  enikk_runtime_openai 런타임 프레임워크 + OpenAI 호환 엔진 조립 (ADR-0057)
 │  ├─ runtime-gemini/  enikk_runtime_gemini 런타임 프레임워크 + Gemini 엔진 조립
 │  ├─ scheduler/       enikk_scheduler      스케줄러: 시계와 스케줄 MCP 도구 (ADR-0039)
 │  ├─ imagegen/        enikk_imagegen       이미지 생성: Gemini 이미지 MCP 도구와 화풍 (ADR-0043)
@@ -62,6 +63,7 @@ src/
       ├─ k8s-jobs/        enikk_k8s_jobs         격리 작업 Job 실행기 (core 전용, ADR-0021)
       ├─ engine-claude/   enikk_engine_claude    ModelEngine 구현: Claude Agent SDK,
       │                                          도구 샌드박스(enikk-claude-launch, enikk-sandbox-shell)와 감사 로그 (ADR-0033)
+      ├─ engine-openai/   enikk_engine_openai    ModelEngine 구현: OpenAI Agents SDK, OpenAI 호환 API (ADR-0057)
       ├─ engine-gemini/   enikk_engine_gemini    ModelEngine 구현: Google ADK
       ├─ langfuse/        enikk_langfuse         PromptStore·FeedbackSink 구현, OTel 내보내기 설정,
       │                                          core 용 PromptRegistry(후보 생성·production 이동, ADR-0032)
@@ -99,7 +101,7 @@ src/
 | apps/* | 위 전부 (조립 목적) | 다른 apps |
 
 - 이 규칙은 import-linter 계약으로 기계적으로 강제한다 (P-01).
-- 외부 SDK 의 import 위치도 제한한다: SQLAlchemy 는 `persistence-sql`, Anthropic·Claude SDK 는 `engine-claude`, Google ADK 는 `engine-gemini`, Langfuse 는 `langfuse`, Slack SDK 는 `connector-slack`, PyJWT 는 `github` 에서만 (I-06, I-08, I-26, I-32). `github` 어댑터는 core 만 import 한다.
+- 외부 SDK 의 import 위치도 제한한다: SQLAlchemy 는 `persistence-sql`, Anthropic·Claude SDK 는 `engine-claude`, OpenAI Agents SDK 는 `engine-openai`, Google ADK 는 `engine-gemini`, Langfuse 는 `langfuse`, Slack SDK 는 `connector-slack`, PyJWT 는 `github` 에서만 (I-06, I-08, I-26, I-32). `github` 어댑터는 core 만 import 한다.
 
 ## 5. 설계 판단 메모
 

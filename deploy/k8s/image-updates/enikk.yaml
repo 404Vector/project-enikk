@@ -79,3 +79,11 @@ spec:
             helm:
               name: image.repository
               tag: image.tag
+    - namePattern: enikk-runtime-openai
+      images:
+        - alias: runtime-openai
+          imageName: ghcr.io/404vector/enikk-runtime-openai
+          manifestTargets:
+            helm:
+              name: image.repository
+              tag: image.tag

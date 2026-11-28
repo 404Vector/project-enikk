@@ -22,6 +22,7 @@ Identifier = Annotated[str, StringConstraints(min_length=1, max_length=255)]
 class Engine(StrEnum):
     CLAUDE = "claude"
     GEMINI = "gemini"
+    OPENAI = "openai"
 
 
 class ConnectorKind(StrEnum):

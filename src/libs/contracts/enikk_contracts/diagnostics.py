@@ -81,6 +81,7 @@ class Deployments(Contract):
 class Service(StrEnum):
     CORE = "core"
     RUNTIME_CLAUDE = "runtime-claude"
+    RUNTIME_OPENAI = "runtime-openai"
     CONNECTOR_SLACK = "connector-slack"
     SCHEDULER = "scheduler"
     IMAGEGEN = "imagegen"

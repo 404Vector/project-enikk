@@ -10,3 +10,4 @@ apps:
   - unity
   - files
   - localllm
+  - runtime-openai

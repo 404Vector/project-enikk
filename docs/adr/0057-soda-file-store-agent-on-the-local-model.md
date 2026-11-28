@@ -50,7 +50,9 @@
 - 플랫폼 도구: `enikk_runtime` 의 포트를 그대로 쓰고, SDK 의 함수 도구로 감싼다. 도구 설명과 검사(예: 보낼 수 있는 파일 경로)는 engine-claude 의 것을 `enikk_runtime` 쪽 공통 코드로 옮겨 두 엔진이 같이 쓴다.
 - 대화 이력(I-11): 스레드 세션마다 SDK 세션(SQLite)을 공유 볼륨의 `sessions/openai/<세션>.db` 에 둔다. 다른 엔진과는 위임 입력·출력만 주고받는다(I-12).
 - 모델에 닿지 않으면(연결 오류, 502~504) 작업은 '로컬 모델이 꺼져 있음'으로 실패하고, 그 사유가 채널에 그대로 나간다. 재시도는 하지 않는다.
-- 관측: 작업마다 OpenTelemetry span 하나(I-06). Langfuse 연결은 다음 단위.
+- 관측: 런타임 프레임워크의 실행 기록(Langfuse 트레이스)을 그대로 쓴다(I-06). SDK 자체의 OpenAI 트레이싱은 끈다.
+- 배포 순서: core 는 역할 바인딩의 엔진 값을 검증하므로, `engine: openai` 바인딩은 `Engine.OPENAI` 를 아는 core 가 배포된 뒤 넣는다. 그때까지 차트는 `enabled: false` 다.
+- 실측(2026-11-28, runtime Pod): SDK + FastFlowLM `qwen3.5:9b` 로 함수 도구 호출, SQLite 세션 이어 묻기, Streamable HTTP MCP 도구 호출이 모두 동작했다. 도구 한 번을 포함한 첫 답이 8초 안팎.
 
 ### 3. 파일 서버 `file_move`
 - `file_move(source, destination)`: 같은 저장소 안에서 옮기거나 이름을 바꾼다. 대상이 있으면 거부한다(덮어쓰기 없음). 폴더는 옮기지 않는다(파일만).
