@@ -1,0 +1,26 @@
+[project]
+name = "enikk-localllm"
+version = "0.1.0"
+description = "enikk-localllm: the owner's local OpenAI-compatible LLM as MCP tools (ADR-0056)"
+requires-python = ">=3.12"
+dependencies = [
+    "enikk-kernel",
+    "httpx>=0.28",
+    "mcp>=2.3",
+    "pydantic>=2.9",
+    "starlette>=0.40",
+    "uvicorn>=0.32",
+]
+
+[project.scripts]
+enikk-localllm = "enikk_localllm.main:main"
+
+[tool.uv.sources]
+enikk-kernel = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["enikk_localllm"]
