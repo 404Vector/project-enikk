@@ -58,6 +58,10 @@
 - `exchange` 는 PC 와 주고받는 교환 구역이라 오래 둘 파일이 없다는 판단이다. 되돌릴 수 없으므로, 에이전트 프롬프트에 지우기 전 소유자 확인을 둔다.
 - 에닉·리타 둘 다 받는다. gateway 의 이 서버 상한에도 `file_delete` 를 더한다.
 
+### 8. 옮기기 (2026-11-28 추가, ADR-0057 §3)
+- 도구 `file_move(source, dest)`. 파일 하나를 저장소 안에서 옮기거나 이름을 바꾼다(SFTPGo `POST /user/file-actions/move`). 없는 폴더는 만든다. 대상에 파일이 있으면 거부하고(덮어쓰기 없음), 폴더는 옮기지 않는다. 출발지와 대상 모두 그 에이전트의 `access` 안이어야 한다.
+- 에닉·리타가 받고, 소다는 지우기 대신 이것으로 `.trash/` 에 옮긴다.
+
 ## 근거
 
 - SFTPGo 2.7.6 OpenAPI(2026-11-28, 소유자 서버의 `/openapi/openapi.yaml`): `X-SFTPGO-API-KEY` 의 `.<username>` 대리 규칙, `GET /user/dirs`, `GET /user/files`, `POST /user/files/upload`(본문 하나, `mkdir_parents`, 덮어씀).
