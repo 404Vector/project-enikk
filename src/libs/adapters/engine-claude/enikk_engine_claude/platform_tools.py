@@ -983,8 +983,8 @@ def ask_tool(current: CurrentJob, thread: ThreadPoster) -> SdkMcpTool[Any]:
 
 
 def slack_tools(current: CurrentJob, thread: ThreadPoster) -> list[SdkMcpTool[Any]]:
-    """Links, the custom emoji and scheduled messages (ADR-0042 stage 2)."""
-    job = current.job
+    """Links, the custom emoji and scheduled messages (ADR-0042 stage 2). Each call reads
+    the task from ``current`` when it runs: a live session serves one task after another."""
     link_schema: dict[str, Any] = {
         "type": "object",
         "properties": {
@@ -1011,6 +1011,7 @@ def slack_tools(current: CurrentJob, thread: ThreadPoster) -> list[SdkMcpTool[An
 
     @tool("message_link", MESSAGE_LINK_DESCRIPTION, link_schema)
     async def message_link(args: dict[str, Any]) -> dict[str, Any]:
+        job = current.job
         try:
             request = MessageLinkRequest.model_validate(
                 {
@@ -1026,10 +1027,12 @@ def slack_tools(current: CurrentJob, thread: ThreadPoster) -> list[SdkMcpTool[An
 
     @tool("list_emoji", LIST_EMOJI_DESCRIPTION, empty)
     async def list_emoji(args: dict[str, Any]) -> dict[str, Any]:
+        job = current.job
         return await _shown(thread.list_emoji(job.task_id, EmojiQuery(lease_id=job.lease_id)))
 
     @tool("schedule_message", SCHEDULE_MESSAGE_DESCRIPTION, schedule_schema)
     async def schedule_message(args: dict[str, Any]) -> dict[str, Any]:
+        job = current.job
         try:
             request = ScheduleMessageRequest.model_validate(
                 {
@@ -1050,11 +1053,13 @@ def slack_tools(current: CurrentJob, thread: ThreadPoster) -> list[SdkMcpTool[An
 
     @tool("scheduled_messages", SCHEDULED_MESSAGES_DESCRIPTION, empty)
     async def scheduled_messages(args: dict[str, Any]) -> dict[str, Any]:
+        job = current.job
         query = ScheduledQuery(lease_id=job.lease_id)
         return await _shown(thread.scheduled_messages(job.task_id, query))
 
     @tool("cancel_scheduled", CANCEL_SCHEDULED_DESCRIPTION, cancel_schema)
     async def cancel_scheduled(args: dict[str, Any]) -> dict[str, Any]:
+        job = current.job
         try:
             request = CancelScheduledRequest.model_validate(
                 {"lease_id": job.lease_id, "message_id": args.get("message_id")}, strict=False
