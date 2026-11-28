@@ -48,6 +48,8 @@
 - 구글 Drive 서버(`enikk-drive`), 비밀값 셋(`drive.oauth-*`), `enikk-ops drive-auth` 는 이 서버가 동작한 뒤 걷어 낸다(2026-11-28 리타 시험 성공 뒤 소유자 지시). 두 단계로 한다.
   - 1단계: Drive 서버를 멈추고(`enabled: false`), 에이전트 권한·gateway 경로·core 역할 바인딩·`drive-auth` 를 없애고, Argo Application 에 `resources-finalizer.argocd.argoproj.io` 를 단다. finalizer 가 먼저 배포되어야 다음 단계에서 Application 을 지울 때 Deployment·Service 가 함께 지워진다(ADR-0037 4e-1 과 같은 이유).
   - 2단계: Application, 차트, 앱 코드, 이미지 빌드·갱신 항목, ServiceAccount, 비밀값 이름 `drive.oauth-*` 를 지운다. 비밀값 이름은 바인딩이 빠진 core 가 배포된 뒤에 지워야 옛 core 가 모르는 이름 때문에 멈추지 않는다.
+  - 소유자 PC 의 비밀값 파일은 이름을 모르는 `enikk-ops` 가 읽지 못한다. 그래서 2단계 코드로 `enikk-ops` 를 갱신하기 전에, 지금의 `enikk-ops` 로 `secret unset drive.oauth-*` 세 개와 `secret sync` 를 먼저 한다.
+  - 두 단계 모두 끝났다(2026-11-28). 진단 도구의 서비스 목록에서도 `drive` 를 뺐다.
 
 ## 근거
 
