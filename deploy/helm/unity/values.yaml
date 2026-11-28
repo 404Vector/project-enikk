@@ -13,8 +13,9 @@ coreUrl: http://enikk-core.enikk.svc
 # Lifetime of the audience=enikk-core projected token. kubelet rotates it.
 coreTokenSeconds: 3600
 
-# MCP for Unity on the owner's Windows PC, reached over its hotspot (ADR-0044 §1).
-upstreamUrl: http://192.168.137.1:8765/mcp
+# MCP for Unity on the owner's Windows PC, reached over the owner's tailnet: the Mac
+# running the cluster, the PC and the file server are joined by Tailscale (ADR-0044 §1).
+upstreamUrl: https://omen-max-16.tailddb3a7.ts.net:8765/mcp
 # Selected at the start of each Unity session; "" selects none.
 instance: UnityMcp@e6485c81850c8acc
 # One call to Unity, tests and builds included.
