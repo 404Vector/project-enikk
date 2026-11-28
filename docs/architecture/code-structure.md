@@ -48,7 +48,7 @@ src/
    │                                          시계·ID 생성 포트, 프로세스 실행
    ├─ contracts/       enikk_contracts      공용 계약(pydantic): API 요청·응답, 작업·이벤트 메시지,
    │                                          역할 정의 스키마. 로직 없음
-   ├─ core-client/     enikk_core_client    타입 있는 core API 클라이언트 + SA 토큰 첨부 (I-27, I-28)
+   ├─ core-client/     enikk_core_client    타입 있는 core API 클라이언트 + SA 토큰 첨부 (I-27, I-28), 자체 MCP 서버의 작업 토큰 검사
    ├─ core-domain/     enikk_core_domain    core 도메인: Task·Session·Approval 상태 기계,
    │                                          포트: 레포지토리, UnitOfWork, JobQueue, AgentCatalog
    ├─ runtime/         enikk_runtime        런타임 프레임워크: 작업 가져오기 루프, 임대 연장,
@@ -93,7 +93,7 @@ src/
 | contracts | kernel, pydantic | 그 외 전부 |
 | core-domain | contracts, kernel | adapters, apps, 외부 SDK(SQLAlchemy, Anthropic, Google, Langfuse, Slack) |
 | runtime | contracts, kernel, core-client (core 호출과 그 오류 타입) | core-domain, adapters, apps, 외부 SDK(Anthropic, Google, Langfuse, Slack) |
-| core-client | contracts, kernel, httpx | core-domain, adapters, apps |
+| core-client | contracts, kernel, httpx, cryptography(작업 토큰 서명 확인) | core-domain, adapters, apps |
 | adapters/* | 자신이 구현하는 포트의 패키지, contracts, kernel, 해당 외부 SDK | 다른 adapters, apps |
 | apps/* | 위 전부 (조립 목적) | 다른 apps |
 
