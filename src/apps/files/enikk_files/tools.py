@@ -13,19 +13,21 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
-from enikk_files.tokens import TokenRejectedError
+from enikk_core_client.mcp_tokens import TokenRejectedError
 from enikk_kernel.errors import EnikkError
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable
 
+    from enikk_core_client.mcp_tokens import TaskClaims, TokenVerifier
     from enikk_files.service import FileService
-    from enikk_files.tokens import TaskClaims, TokenVerifier
     from enikk_kernel.models import FrozenModel
 
 _log = logging.getLogger(__name__)
 
 SERVER_NAME: Final = "enikk-files"
+SERVER: Final = "files"
+"""The server name in task tokens (``files:<tool>``)."""
 WRITES: Final = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True
 )
@@ -78,7 +80,7 @@ async def _caller(verifier: TokenVerifier, ctx: Context, tool: str) -> tuple[Tas
     names the tool (ADR-0055 §3)."""
     try:
         claims = await verifier.verify(ctx.headers)
-        if not claims.allows(tool):
+        if not claims.allows(SERVER, tool):
             raise TokenRejectedError(f"the task's token does not allow {tool}")
         return claims, uuid.UUID(claims.session)
     except TokenRejectedError as exc:

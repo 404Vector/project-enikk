@@ -14,8 +14,8 @@ if TYPE_CHECKING:
     from starlette.applications import Starlette
     from starlette.requests import Request
 
+    from enikk_core_client.mcp_tokens import TokenVerifier
     from enikk_unity.relay import Relay
-    from enikk_unity.tokens import TokenVerifier
 
 MCP_PATH: Final = "/mcp"
 HEALTH_PATH: Final = "/healthz"
