@@ -34,7 +34,13 @@ ACCEPT = {"accept": "application/json, text/event-stream"}
 JWKS_URL = "http://core.test/v1/mcp/jwks"
 KID = "test-key"
 SIGNING_KEY = ec.generate_private_key(ec.SECP256R1())
-ALL_TOOLS = ["files:file_put", "files:file_get", "files:file_list", "files:file_delete"]
+ALL_TOOLS = [
+    "files:file_put",
+    "files:file_get",
+    "files:file_list",
+    "files:file_move",
+    "files:file_delete",
+]
 MB = 1024 * 1024
 WHEN = datetime(2026, 11, 28, 17, 0, tzinfo=UTC)
 ACCESS = {"enikk": [""], "rita": ["exchange"]}
@@ -82,6 +88,13 @@ class FakeStore:
     async def delete_file(self, path: str) -> None:
         self.calls.append(("delete", path))
         del self.files[path]
+
+    async def make_dir(self, path: str) -> None:
+        self.calls.append(("mkdir", path))
+
+    async def move(self, path: str, target: str) -> None:
+        self.calls.append(("move", f"{path} -> {target}"))
+        self.files[target] = self.files.pop(path)
 
 
 def _own(tmp_path: Path, name: str = "hero.png", data: bytes = b"png-bytes") -> Path:
@@ -192,6 +205,45 @@ async def test_delete_only_files_inside_the_deletable_folders(tmp_path: Path) ->
     assert [c for c in store.calls if c[0] == "delete"] == [("delete", "/exchange/test/a.txt")]
 
 
+async def test_move_renames_and_creates_missing_folders(tmp_path: Path) -> None:
+    store = FakeStore()
+    store.files["/inbox/a.txt"] = b"abc"
+    service = _service(tmp_path, store)
+    result = await service.move("enikk", "inbox/a.txt", ".trash/2026-11-28/inbox/")
+    assert (result.source, result.path, result.size) == (
+        "inbox/a.txt",
+        ".trash/2026-11-28/inbox/a.txt",
+        3,
+    )
+    assert store.files == {"/.trash/2026-11-28/inbox/a.txt": b"abc"}
+    assert ("mkdir", "/.trash/2026-11-28/inbox") in store.calls
+    await service.move("enikk", ".trash/2026-11-28/inbox/a.txt", ".trash/2026-11-28/inbox/b.txt")
+    assert len([c for c in store.calls if c[0] == "mkdir"]) == 1
+
+
+async def test_move_never_replaces_or_moves_folders(tmp_path: Path) -> None:
+    store = FakeStore()
+    store.files["/exchange/a.txt"] = b"a"
+    store.files["/exchange/b.txt"] = b"b"
+    store.files["/exchange/sub/c.txt"] = b"c"
+    store.files["/private/d.txt"] = b"d"
+    service = _service(tmp_path, store)
+    with pytest.raises(StoreRequestError, match="already exists"):
+        await service.move("rita", "exchange/a.txt", "exchange/b.txt")
+    with pytest.raises(StoreRequestError, match="only files can be moved"):
+        await service.move("rita", "exchange/sub", "exchange/sub2")
+    with pytest.raises(StoreRequestError, match="not found"):
+        await service.move("rita", "exchange/none.txt", "exchange/x.txt")
+    with pytest.raises(StoreRequestError, match="same"):
+        await service.move("rita", "exchange/a.txt", "exchange/a.txt")
+    with pytest.raises(StoreRequestError, match="outside your folders"):
+        await service.move("rita", "exchange/a.txt", "private/a.txt")
+    with pytest.raises(StoreRequestError, match="outside your folders"):
+        await service.move("rita", "private/d.txt", "exchange/d.txt")
+    assert [c for c in store.calls if c[0] == "move"] == []
+    assert store.files["/exchange/b.txt"] == b"b"
+
+
 async def test_deleting_is_off_without_deletable_folders(tmp_path: Path) -> None:
     store = FakeStore()
     store.files["/exchange/a.txt"] = b"a"
@@ -274,6 +326,23 @@ async def test_delete_removes_one_file() -> None:
     assert seen[0].method == "DELETE"
     assert seen[0].url.path == "/api/v2/user/files"
     assert seen[0].url.params["path"] == "/exchange/a.txt"
+
+
+async def test_move_and_mkdir_requests() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200 if "move" in request.url.path else 201, content=b"{}")
+
+    api = _api(httpx.MockTransport(handler))
+    await api.make_dir("/.trash/x")
+    await api.move("/a.txt", "/.trash/x/a.txt")
+    assert (seen[0].method, seen[0].url.path) == ("POST", "/api/v2/user/dirs")
+    assert seen[0].url.params["mkdir_parents"] == "true"
+    assert (seen[1].method, seen[1].url.path) == ("POST", "/api/v2/user/file-actions/move")
+    assert seen[1].url.params["path"] == "/a.txt"
+    assert seen[1].url.params["target"] == "/.trash/x/a.txt"
 
 
 async def test_errors_carry_the_status_but_not_the_key() -> None:
@@ -385,6 +454,7 @@ def test_health_and_tools(mcp: tuple[TestClient, FakeStore]) -> None:
         "file_put",
         "file_get",
         "file_list",
+        "file_move",
         "file_delete",
     }
 

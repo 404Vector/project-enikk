@@ -1,5 +1,5 @@
 """The file tools (ADR-0055): put a thread's file into the store, get one into the
-thread's tmp, list a folder, delete a file. All agents share one SFTPGo account; what
+thread's tmp, list a folder, move a file, delete a file. All agents share one SFTPGo account; what
 each agent may reach is decided here, by the folders the ``access`` setting gives it.
 Deleting is allowed only inside the ``deletable`` folders as well (ADR-0055 §7)."""
 
@@ -37,6 +37,10 @@ class Store(Protocol):
 
     async def delete_file(self, path: str) -> None: ...
 
+    async def make_dir(self, path: str) -> None: ...
+
+    async def move(self, path: str, target: str) -> None: ...
+
 
 class PutResult(FrozenModel):
     path: str
@@ -50,6 +54,13 @@ class GetResult(FrozenModel):
     """The local file, under this thread's tmp."""
     size: int
     modified_time: datetime | None
+
+
+class MoveResult(FrozenModel):
+    source: str
+    path: str
+    """Where the file is now."""
+    size: int | None
 
 
 class DeleteResult(FrozenModel):
@@ -159,6 +170,38 @@ class FileService:
             raise StoreRequestError(str(exc)) from exc
         _log.info("delete %s by %s", join(segments), agent)
         return DeleteResult(path=join(segments), size=found.size)
+
+    async def move(self, agent: str, source: str, dest: str) -> MoveResult:
+        """One file to a new place or name inside the agent's folders. Never replaces a
+        file that is already there; missing folders are created."""
+        segments = self._parse(source)
+        self._allow(agent, segments)
+        target = self._destination(dest, segments[-1])
+        self._allow(agent, target)
+        if target == segments:
+            raise StoreRequestError(
+                f"{join(segments)}: the source and the destination are the same"
+            )
+        try:
+            found = await self._find(segments)
+            if found is None:
+                raise StoreRequestError(f"{join(segments)}: not found")
+            if found.kind != "file":
+                raise StoreRequestError(
+                    f"{join(segments)} is a {found.kind}; only files can be moved"
+                )
+            existing = await self._find(target)
+            if existing is not None:
+                raise StoreRequestError(
+                    f"{join(target)} already exists; choose another name or folder"
+                )
+            if len(target) > 1 and await self._find(target[:-1]) is None:
+                await self._store.make_dir("/" + join(target[:-1]))
+            await self._store.move("/" + join(segments), "/" + join(target))
+        except StoreError as exc:
+            raise StoreRequestError(str(exc)) from exc
+        _log.info("move %s to %s by %s", join(segments), join(target), agent)
+        return MoveResult(source=join(segments), path=join(target), size=found.size)
 
     async def list_folder(self, agent: str, folder: str) -> ListResult:
         segments = self._parse(folder, allow_root=True)

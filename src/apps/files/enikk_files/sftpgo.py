@@ -147,6 +147,32 @@ class SftpgoApi:
         if response.status_code != 200:
             raise _failure("delete", response)
 
+    async def make_dir(self, path: str) -> None:
+        """A folder and any missing parents."""
+        try:
+            response = await self._http.post(
+                f"{self._base}/user/dirs",
+                params={"path": path, "mkdir_parents": "true"},
+                headers=self._headers(),
+            )
+        except httpx.HTTPError as exc:
+            raise StoreError(f"mkdir failed: {type(exc).__name__}") from exc
+        if response.status_code not in {200, 201}:
+            raise _failure("mkdir", response)
+
+    async def move(self, path: str, target: str) -> None:
+        """Move or rename ``path`` to ``target`` inside the store."""
+        try:
+            response = await self._http.post(
+                f"{self._base}/user/file-actions/move",
+                params={"path": path, "target": target},
+                headers=self._headers(),
+            )
+        except httpx.HTTPError as exc:
+            raise StoreError(f"move failed: {type(exc).__name__}") from exc
+        if response.status_code != 200:
+            raise _failure("move", response)
+
     async def download(self, path: str, target: Path, *, max_bytes: int) -> int:
         """The file's bytes into ``target``, through a temporary file beside it."""
         partial = target.with_name(f".{target.name}.part")

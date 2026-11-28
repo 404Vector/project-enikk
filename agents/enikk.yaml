@@ -39,7 +39,7 @@ tools:
     # The owner's SFTPGo file store over the tailnet, as this agent's own store user;
     # file bytes never pass through the tool results (ADR-0055).
     - server: files
-      allow: [file_put, file_get, file_list, file_delete]
+      allow: [file_put, file_get, file_list, file_move, file_delete]
     # The owner's local LLM on their laptop over the tailnet: free, slow and often off;
     # for simple work only (ADR-0056).
     - server: localllm
