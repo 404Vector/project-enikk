@@ -1,0 +1,25 @@
+# Off switch (ADR-0056 "되돌리기"): false runs no replicas.
+enabled: true
+
+image:
+  repository: ghcr.io/404vector/enikk-localllm
+  # Set by Argo CD Image Updater. While empty, the Deployment runs no replicas.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The OpenAI-compatible API on the owner's laptop (ADR-0056 §1). Pods reach it through
+# the Mac's Tailscale. It needs no key.
+baseUrl: https://omen-max-16.tailddb3a7.ts.net/v1
+defaultModel: qwen3.5:9b
+# Models a call may ask for. Others are refused so that the laptop does not swap models.
+models: ["qwen3.5:9b"]
+# Most output tokens one call may ask for (about 10 per second).
+maxTokens: 2048
+# One call on the laptop, and the wait for the call before it. Keep their sum under
+# the gateway's timeout of the /mcp/localllm route (330 s).
+requestSeconds: 240
+queueSeconds: 60
+
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 192Mi }

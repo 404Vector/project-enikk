@@ -40,6 +40,7 @@ src/
 │  ├─ imagegen/        enikk_imagegen       이미지 생성: Gemini 이미지 MCP 도구와 화풍 (ADR-0043)
 │  ├─ unity/           enikk_unity          소유자 PC 의 Unity MCP 서버 중계: 키를 붙여 전달 (ADR-0044)
 │  ├─ files/           enikk_files          소유자 SFTPGo 파일 저장소 MCP 도구, 에이전트별 폴더 제한 (ADR-0055)
+│  ├─ localllm/        enikk_localllm       소유자 노트북의 로컬 LLM(OpenAI 호환) MCP 도구 (ADR-0056)
 │  ├─ ops-cli/         enikk_ops            부트스트랩, 로컬 개발 도구
 │  └─ mcp-<name>/      enikk_mcp_<name>     자체 MCP 서버 (필요해질 때 추가)
 │

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: enikk-localllm
+description: The owner's local OpenAI-compatible LLM as MCP tools (ADR-0056)
+type: application
+version: 0.1.0
