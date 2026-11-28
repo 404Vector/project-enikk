@@ -293,11 +293,8 @@ async def test_slack_tools_use_the_task_of_the_call_in_a_live_session(tmp_path: 
     first, second = _job(tmp_path), _job(tmp_path)
     current = CurrentJob(first)
     core = _Emoji()
-    tool = next(
-        t
-        for t in slack_tools(current, core)
-        if t.name == "list_emoji"  # type: ignore[arg-type]
-    )
+    tools = slack_tools(current, core)  # type: ignore[arg-type]
+    tool = next(t for t in tools if t.name == "list_emoji")
     current.job = second
     await tool.handler({})
     assert core.calls == [(second.task_id, second.lease_id)]
