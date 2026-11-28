@@ -73,6 +73,8 @@ runtime-evaluated-base-classes = [
 "src/**/tests/**" = ["S101", "S105", "S106", "TID251"]
 
 [tool.ruff.lint.isort]
+# The OpenAI Agents SDK is the package "agents", the same name as the agents/ folder.
+known-third-party = ["agents"]
 known-first-party = [
     "enikk_kernel",
     "enikk_contracts",
@@ -86,6 +88,7 @@ known-first-party = [
     "enikk_runtime",
     "enikk_langfuse",
     "enikk_engine_claude",
+    "enikk_engine_openai",
     "enikk_core",
     "enikk_ops",
     "enikk_runtime_claude",
@@ -95,6 +98,7 @@ known-first-party = [
     "enikk_unity",
     "enikk_files",
     "enikk_localllm",
+    "enikk_runtime_openai",
 ]
 
 # ---------------------------------------------------------------- mypy
@@ -120,6 +124,10 @@ files = [
     "src/libs/adapters/langfuse/tests",
     "src/libs/adapters/engine-claude/enikk_engine_claude",
     "src/libs/adapters/engine-claude/tests",
+    "src/libs/adapters/engine-openai/enikk_engine_openai",
+    "src/libs/adapters/engine-openai/tests",
+    "src/apps/runtime-openai/enikk_runtime_openai",
+    "src/apps/runtime-openai/tests",
     "src/apps/core/enikk_core",
     "src/apps/core/tests",
     "src/apps/ops-cli/enikk_ops",
@@ -160,6 +168,7 @@ root_packages = [
     "enikk_runtime",
     "enikk_langfuse",
     "enikk_engine_claude",
+    "enikk_engine_openai",
     "enikk_core",
     "enikk_ops",
     "enikk_runtime_claude",
@@ -169,6 +178,7 @@ root_packages = [
     "enikk_unity",
     "enikk_files",
     "enikk_localllm",
+    "enikk_runtime_openai",
 ]
 include_external_packages = true
 
@@ -178,7 +188,7 @@ type = "forbidden"
 source_modules = ["enikk_kernel"]
 forbidden_modules = [
     "enikk_contracts", "enikk_core_domain", "enikk_core_client", "enikk_persistence_sql",
-    "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
+    "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack", "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
@@ -188,7 +198,7 @@ type = "forbidden"
 source_modules = ["enikk_contracts"]
 forbidden_modules = [
     "enikk_core_domain", "enikk_core_client", "enikk_persistence_sql", "enikk_k8s_auth",
-    "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
+    "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack", "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
@@ -198,7 +208,7 @@ type = "forbidden"
 source_modules = ["enikk_core_domain"]
 forbidden_modules = [
     "enikk_core_client", "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform",
-    "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack",
+    "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack",
     "enikk_scheduler", "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
     "fastapi", "starlette", "uvicorn", "httpx", "typer", "yaml", "sqlalchemy", "alembic", "psycopg",
 ]
@@ -209,7 +219,7 @@ type = "forbidden"
 source_modules = ["enikk_core_client"]
 forbidden_modules = [
     "enikk_core_domain", "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform",
-    "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
+    "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack", "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
@@ -219,7 +229,7 @@ type = "forbidden"
 source_modules = ["enikk_runtime"]
 forbidden_modules = [
     "enikk_core_domain", "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform",
-    "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack",
+    "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack",
     "enikk_scheduler", "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
     "fastapi", "starlette", "uvicorn", "typer", "yaml", "sqlalchemy", "alembic", "psycopg",
 ]
@@ -230,10 +240,10 @@ type = "forbidden"
 source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client",
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime",
-    "enikk_langfuse", "enikk_engine_claude",
+    "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai",
 ]
 forbidden_modules = [
-    "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
+    "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack", "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
@@ -242,7 +252,7 @@ name = "adapters do not import each other"
 type = "independence"
 modules = [
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_langfuse",
-    "enikk_engine_claude",
+    "enikk_engine_claude", "enikk_engine_openai",
 ]
 
 [[tool.importlinter.contracts]]
@@ -250,7 +260,7 @@ name = "database libraries only in persistence-sql (I-26)"
 type = "forbidden"
 source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client", "enikk_k8s_auth",
-    "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
+    "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime", "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack", "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["sqlalchemy", "alembic", "psycopg"]
@@ -260,7 +270,7 @@ allow_indirect_imports = true
 name = "apps are independent of each other"
 type = "independence"
 modules = [
-    "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
+    "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack", "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 
@@ -282,7 +292,7 @@ type = "forbidden"
 source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client",
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime",
-    "enikk_langfuse", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_connector_slack", "enikk_scheduler",
+    "enikk_langfuse", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai", "enikk_connector_slack", "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["claude_agent_sdk"]
@@ -295,7 +305,7 @@ type = "forbidden"
 source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client",
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime",
-    "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude",
+    "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai",
     "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
@@ -307,7 +317,7 @@ type = "forbidden"
 source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client",
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_platform", "enikk_runtime",
-    "enikk_langfuse", "enikk_engine_claude", "enikk_ops", "enikk_runtime_claude",
+    "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai",
     "enikk_connector_slack",
     "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
@@ -320,11 +330,25 @@ type = "forbidden"
 source_modules = [
     "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client",
     "enikk_persistence_sql", "enikk_k8s_auth", "enikk_platform", "enikk_runtime",
-    "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude",
+    "enikk_langfuse", "enikk_engine_claude", "enikk_engine_openai", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai",
     "enikk_connector_slack",
     "enikk_scheduler",
     "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
 ]
 forbidden_modules = ["jwt"]
 # The Claude Agent SDK depends on PyJWT; only direct imports are forbidden.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "OpenAI Agents SDK only in engine-openai (I-08)"
+type = "forbidden"
+source_modules = [
+    "enikk_kernel", "enikk_contracts", "enikk_core_domain", "enikk_core_client",
+    "enikk_persistence_sql", "enikk_k8s_auth", "enikk_github", "enikk_k8s_jobs", "enikk_platform", "enikk_runtime",
+    "enikk_langfuse", "enikk_engine_claude", "enikk_core", "enikk_ops", "enikk_runtime_claude", "enikk_runtime_openai",
+    "enikk_connector_slack", "enikk_scheduler",
+    "enikk_imagegen", "enikk_unity", "enikk_files", "enikk_localllm",
+]
+forbidden_modules = ["agents", "openai"]
+# The runtime app assembles engine-openai; only direct SDK imports are forbidden.
 allow_indirect_imports = true
