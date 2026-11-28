@@ -23,6 +23,9 @@ class FilesSettings(ServiceSettings, env_prefix="ENIKK_FILES_"):
     )
     """Folders each agent may reach ("" is the whole store). An agent not listed gets
     no access (ADR-0055 §2)."""
+    deletable: list[str] = Field(default_factory=lambda: ["exchange"])
+    """Folders inside which ``file_delete`` may remove files, for any agent that also
+    reaches them ("" is the whole store, an empty list turns deleting off)."""
     max_file_mb: int = Field(default=500, ge=1, le=10240)
     """Largest file one call may move, either way."""
     request_seconds: float = Field(default=600.0, gt=0)

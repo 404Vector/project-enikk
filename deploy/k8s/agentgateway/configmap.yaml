@@ -132,9 +132,9 @@ data:
                     mode: strict
                     resourceMetadata: {}
                   mcpAuthorization:
-                    # Ceiling for this server: the three file tools (ADR-0055 §2).
+                    # Ceiling for this server: the four file tools (ADR-0055 §2, §7).
                     rules:
-                      - require: 'mcp.tool.name in ["file_put", "file_get", "file_list"]'
+                      - require: 'mcp.tool.name in ["file_put", "file_get", "file_list", "file_delete"]'
                       - allow: '("files:" + mcp.tool.name) in jwt.tools'
                   transformations:
                     request:

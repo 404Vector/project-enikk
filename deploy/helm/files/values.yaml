@@ -25,6 +25,9 @@ account: ""
 access:
   enikk: [""]
   rita: ["exchange"]
+# Folders inside which file_delete may remove files, for agents that also reach them
+# ("" is the whole store; [] turns deleting off). Folders are never deleted (ADR-0055 §7).
+deletable: ["exchange"]
 # Largest file one call may move, either way.
 maxFileMb: 500
 

@@ -42,6 +42,7 @@ def main() -> None:
             SftpgoApi(http, settings.api_url, key, account=settings.account),
             Workspace(settings.workspace),
             access=settings.access,
+            deletable=settings.deletable,
             max_bytes=settings.max_file_mb * 1024 * 1024,
         )
         verifier = TokenVerifier(http, settings.core_url.rstrip("/") + MCP_JWKS)
