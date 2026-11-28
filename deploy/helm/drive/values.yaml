@@ -1,5 +1,5 @@
-# Off switch (ADR-0053 "되돌리기"): false runs no replicas.
-enabled: true
+# Off switch (ADR-0053 "되돌리기"): false runs no replicas. Retired by ADR-0055 §6.
+enabled: false
 
 image:
   repository: ghcr.io/404vector/enikk-drive

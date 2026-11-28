@@ -3,6 +3,10 @@ kind: Application
 metadata:
   name: enikk-drive
   namespace: argocd
+  # Retiring (ADR-0055 §6): when the root app prunes this Application in the next PR,
+  # its Deployment and Service are deleted with it.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
   annotations:
     # After enikk-core (wave 10), which hands it its keys.
     argocd.argoproj.io/sync-wave: "20"

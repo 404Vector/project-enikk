@@ -36,10 +36,6 @@ tools:
          manage_texture, manage_tools, manage_ui, manage_vfx, read_console,
          refresh_unity, run_tests, script_apply_edits, set_active_instance, unity_docs,
          unity_reflect, validate_script, list_unity_resources, read_unity_resource]
-    # File exchange through the owner's Google Drive folder "enikk", which the Windows
-    # PC syncs; file bytes never pass through the tool results (ADR-0053).
-    - server: drive
-      allow: [drive_put, drive_get, drive_list]
     # The owner's SFTPGo file store over the tailnet, as this agent's own store user;
     # file bytes never pass through the tool results (ADR-0055).
     - server: files
