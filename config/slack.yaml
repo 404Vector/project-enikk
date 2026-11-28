@@ -54,3 +54,8 @@ agent_channels:
     persona:
       name: 아르카나
       icon_emoji: arcana
+  # blabla-소다. No icon_emoji until a custom emoji for her is uploaded (ADR-0057).
+  - channel: C0CMS0HFQ0H
+    agent: soda
+    persona:
+      name: 소다

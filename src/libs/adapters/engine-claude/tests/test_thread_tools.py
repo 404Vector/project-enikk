@@ -11,6 +11,8 @@ from pydantic import HttpUrl
 
 from enikk_contracts.delegation import AskCreated, AskRequest, Delegated, DelegateRequest
 from enikk_contracts.thread_actions import (
+    EmojiList,
+    EmojiQuery,
     LinkTarget,
     MessageLink,
     MessageLinkRequest,
@@ -275,3 +277,24 @@ async def test_ask_agent_leaves_the_request_with_core(tmp_path: Path) -> None:
     assert [(r.agent, r.request, r.reason) for r in core.requests] == [
         ("enikk", "도구를 더해 줘", "없음")
     ]
+
+
+class _Emoji:
+    def __init__(self) -> None:
+        self.calls: list[tuple[uuid.UUID, uuid.UUID]] = []
+
+    async def list_emoji(self, task_id: uuid.UUID, query: EmojiQuery) -> EmojiList:
+        self.calls.append((task_id, query.lease_id))
+        return EmojiList(known=True, names=("soda",))
+
+
+@pytest.mark.anyio
+async def test_slack_tools_use_the_task_of_the_call_in_a_live_session(tmp_path: Path) -> None:
+    first, second = _job(tmp_path), _job(tmp_path)
+    current = CurrentJob(first)
+    core = _Emoji()
+    tools = slack_tools(current, core)  # type: ignore[arg-type]
+    tool = next(t for t in tools if t.name == "list_emoji")
+    current.job = second
+    await tool.handler({})
+    assert core.calls == [(second.task_id, second.lease_id)]

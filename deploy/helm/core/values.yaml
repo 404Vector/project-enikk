@@ -46,7 +46,7 @@ deployments:
   argocdNamespace: argocd
   apps:
     [enikk-core, enikk-runtime-claude, enikk-connector-slack, enikk-scheduler, enikk-imagegen,
-     enikk-unity, enikk-agentgateway]
+     enikk-unity, enikk-agentgateway, enikk-runtime-openai]
   timeoutSeconds: 600
   settleSeconds: 60
 
@@ -87,6 +87,13 @@ roleBindings:
     service_account: enikk-runtime-gemini
     role: runtime
     engine: gemini
+  # The OpenAI-compatible engine runtime (ADR-0057): the Langfuse keys only; the local
+  # model takes no key.
+  - namespace: enikk
+    service_account: enikk-runtime-openai
+    role: runtime
+    engine: openai
+    credentials: [langfuse.public-key, langfuse.secret-key]
   - namespace: enikk
     service_account: enikk-scheduler
     role: scheduler

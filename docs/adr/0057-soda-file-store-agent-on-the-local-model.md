@@ -41,6 +41,8 @@
 - 기본 도구(셸·파일·웹)는 주지 않는다. 샌드박스(ADR-0033)는 Claude 엔진 전용이다.
 - `limits`: `max_turns: 40`, `timeout_seconds: 3600`.
 - 전용 채널과 표시 이름·아이콘은 `config/slack.yaml` 의 `agent_channels`(ADR-0045). 채널은 소유자가 만들고 봇을 초대한다.
+- 채널은 `blabla-소다`(`C0CMS0HFQ0H`). 소다용 커스텀 이모지가 올라오기 전에는 `icon_emoji` 없이 앱 아이콘으로 나간다.
+- core 역할 바인딩: `enikk-runtime-openai` 는 `role: runtime`, `engine: openai`, Langfuse 키만 받는다. 파일 서버 `access` 에 `soda: [""]`.
 
 ### 2. 엔진 `engine-openai` 와 앱 `runtime-openai`
 - `Engine.OPENAI = "openai"`. 새 어댑터 `src/libs/adapters/engine-openai`(OpenAI Agents SDK 는 여기서만 import, import-linter 계약 추가). `ModelEngine` 포트를 구현한다(I-08, I-10).

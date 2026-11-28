@@ -84,15 +84,27 @@ EVERY_ROLE_HAS: frozenset[str] = frozenset(
 # The owner's decision (ADR-0035): the summarizer reads untrusted conversations and has
 # no tools at all.
 WITHOUT_TOOLS: frozenset[str] = frozenset({"summarizer"})
+ON_THE_LOCAL_MODEL: frozenset[str] = frozenset({"soda"})
+"""Agents on the openai engine: no built-in tools, as it has no sandbox (ADR-0057 §1)."""
 
 
 def test_every_role_is_granted_the_sdk_tools() -> None:
     catalog = YamlAgentCatalog.load(REPO_ROOT / "agents")
     assert set(catalog.names()) >= {"enikk", *WITHOUT_TOOLS}
-    for name in set(catalog.names()) - WITHOUT_TOOLS:
+    for name in set(catalog.names()) - WITHOUT_TOOLS - ON_THE_LOCAL_MODEL:
         definition = catalog.get(name)
         assert definition is not None
         assert set(definition.tools.builtin) == EVERY_ROLE_HAS, name
+
+
+def test_soda_runs_on_the_local_model_without_built_in_tools_or_deleting() -> None:
+    catalog = YamlAgentCatalog.load(REPO_ROOT / "agents")
+    soda = catalog.get("soda")
+    assert soda is not None
+    assert soda.engine is Engine.OPENAI
+    assert soda.tools.builtin == ()
+    files = next(grant for grant in soda.tools.mcp if grant.server == "files")
+    assert "file_delete" not in files.allow
 
 
 def test_the_summarizer_has_no_tools() -> None:
@@ -112,17 +124,19 @@ def test_enikk_hands_work_to_rita_and_arcana() -> None:
     assert enikk.delegates == ("rita", "arcana")
 
 
-def test_rita_and_arcana_schedule_only_themselves() -> None:
-    """ADR-0052: they have the scheduler, and no schedule lends them another's tools."""
+def test_rita_arcana_and_soda_schedule_only_within_their_tools() -> None:
+    """ADR-0052: they have the scheduler, and no schedule lends them another's tools.
+    Rita has every tool soda has, so she may manage soda's schedules too."""
     from enikk_core_domain.schedules import may_manage
 
     catalog = YamlAgentCatalog.load(REPO_ROOT / "agents")
-    for name in ("rita", "arcana"):
+    expected = {"rita": ["soda"], "arcana": [], "soda": []}
+    for name, also in expected.items():
         definition = catalog.get(name)
         assert definition is not None
         assert "scheduler" in {grant.server for grant in definition.tools.mcp}, name
         others = [other for other in catalog.names() if other not in {name, "summarizer"}]
-        assert not [o for o in others if may_manage(definition, catalog.get(o))], name
+        assert [o for o in others if may_manage(definition, catalog.get(o))] == also, name
     enikk = catalog.get("enikk")
     assert all(may_manage(enikk, catalog.get(name)) for name in catalog.names())
 
@@ -154,12 +168,13 @@ def test_delegates_must_be_plain_shared_agents(tmp_path: Path, target: str, frag
         YamlAgentCatalog.load(tmp_path)
 
 
-def test_rita_and_arcana_may_ask_enikk_and_no_one_else_asks() -> None:
+def test_rita_arcana_and_soda_may_ask_enikk_and_no_one_else_asks() -> None:
     catalog = YamlAgentCatalog.load(REPO_ROOT / "agents")
     asking = {name: catalog.get(name).asks for name in catalog.names()}  # type: ignore[union-attr]
     assert {name: asks for name, asks in asking.items() if asks} == {
         "rita": ("enikk",),
         "arcana": ("enikk",),
+        "soda": ("enikk",),
     }
 
 

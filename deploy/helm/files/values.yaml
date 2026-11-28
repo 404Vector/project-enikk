@@ -25,6 +25,8 @@ account: ""
 access:
   enikk: [""]
   rita: ["exchange"]
+  # The file store keeper (ADR-0057): the whole store, but no file_delete grant.
+  soda: [""]
 # Folders inside which file_delete may remove files, for agents that also reach them
 # ("" is the whole store; [] turns deleting off). Folders are never deleted (ADR-0055 §7).
 deletable: ["exchange"]
