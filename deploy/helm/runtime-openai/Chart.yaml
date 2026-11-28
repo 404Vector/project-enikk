@@ -1,0 +1,5 @@
+apiVersion: v2
+name: enikk-runtime-openai
+description: OpenAI-compatible engine runtime on the OpenAI Agents SDK (ADR-0057)
+type: application
+version: 0.1.0

@@ -1,0 +1,41 @@
+# Off switch (ADR-0057 "되돌리기"): false runs no replicas. Off until core knows its
+# ServiceAccount (role binding with engine openai) and an agent runs on it.
+enabled: false
+
+image:
+  repository: ghcr.io/404vector/enikk-runtime-openai
+  # Set by Argo CD Image Updater. While empty, the Deployment runs no replicas.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The Langfuse keys come from enikk-core at startup (ADR-0013); no Secret is mounted.
+coreUrl: http://enikk-core.enikk.svc
+langfuseUrl: https://jp.cloud.langfuse.com
+coreTokenSeconds: 3600
+
+# The owner's local OpenAI-compatible API over the tailnet (ADR-0056 §1). Models a
+# prompt may name; think turns the model's thinking on (much slower).
+model:
+  baseUrl: https://omen-max-16.tailddb3a7.ts.net/v1
+  models: ["qwen3.5:9b"]
+  think: false
+  requestSeconds: 300
+
+# The local model serves one call at a time.
+worker:
+  slots: 1
+
+# MCP tools through agentgateway (ADR-0039 §2, I-05), with core's token for the task.
+mcp:
+  enabled: true
+  gatewayUrl: http://enikk-agentgateway.enikk.svc
+
+# The runtime's shared volume (ADR-0037 §7): each session's conversation is kept under
+# sessions/openai. One node, so the ReadWriteOnce claim can be mounted here too.
+workspace:
+  claimName: enikk-runtime-claude-data
+  mountPath: /data
+
+resources:
+  requests: { cpu: 20m, memory: 128Mi }
+  limits: { memory: 384Mi }
