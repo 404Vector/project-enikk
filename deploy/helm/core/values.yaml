@@ -106,6 +106,12 @@ roleBindings:
     service_account: enikk-drive
     role: tool
     credentials: [drive.oauth-client-id, drive.oauth-client-secret, drive.oauth-refresh-token]
+  # The file server: the SFTPGo API key only, which acts as each agent's store user
+  # (ADR-0055, I-09).
+  - namespace: enikk
+    service_account: enikk-files
+    role: tool
+    credentials: [sftpgo.api-key]
   - namespace: enikk
     service_account: enikk-smoke
     role: connector
