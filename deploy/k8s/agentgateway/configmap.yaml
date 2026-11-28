@@ -84,6 +84,11 @@ data:
                 matches:
                   - path: { pathPrefix: /mcp/unity }
                 policies:
+                  # Unity calls (tests, builds) may run up to the relay's 300 s; without
+                  # this, MCP calls to the backend stopped at 10 s (ADR-0044 §1).
+                  timeout:
+                    requestTimeout: 330s
+                    backendRequestTimeout: 320s
                   mcpAuthentication:
                     issuer: "enikk-core"
                     audiences: ["enikk-agentgateway"]

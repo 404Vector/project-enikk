@@ -26,6 +26,7 @@
 - 새 앱 `enikk-unity`(`src/apps/unity`, 차트 `deploy/helm/unity`). gateway 의 `/mcp/unity` 로만 닿고, 엔진은 윈도우 주소를 모른다(I-05).
 - 윈도우 서버 주소와 기본 인스턴스는 차트 값(`upstreamUrl`, `instance`)이다.
 - 2026-11-28 소유자가 맥, 윈도우 PC, 파일 서버를 Tailscale 로 묶었다. 주소는 핫스팟의 `http://192.168.137.1:8765/mcp` 에서 tailnet 의 `https://omen-max-16.tailddb3a7.ts.net:8765/mcp` 로 바꿨다. 클러스터의 Pod 는 맥의 Tailscale 을 거쳐 이 이름을 풀고(MagicDNS) TLS 로 닿는다(같은 날 Pod 에서 `initialize` 200 확인). 핫스팟 조건은 없어지고, 맥과 PC 가 각자 tailnet 에 붙어 있으면 된다.
+- 같은 날 배포 뒤 에디터가 답해야 하는 호출(`read_console` 등)이 gateway 에서 10초 `upstream call timeout` 으로 끊기는 것을 보았다. 중계 서버는 한 호출을 300초까지 기다리므로, gateway 의 Unity 경로에 `timeout`(`requestTimeout` 330s, `backendRequestTimeout` 320s)을 둔다.
 - 새 비밀값 `unity.api-key`(윈도우의 `enikk-macbook` 라벨 키). 역할 바인딩은 `enikk-unity` 에 이것 하나만 준다(역할 `tool`, ADR-0043).
 
 ### 2. 세션과 인스턴스
