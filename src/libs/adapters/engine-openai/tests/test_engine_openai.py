@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 
 import httpx2 as httpx
@@ -11,6 +12,9 @@ from pydantic import SecretStr
 
 from enikk_contracts.agents import Limits, McpToolGrant, ToolPolicy
 from enikk_contracts.common import Engine
+from enikk_contracts.delegation import AskCreated, AskRequest
+from enikk_contracts.memory import MemoryMatches, MemorySearch, MemoryWritten, RememberRequest
+from enikk_contracts.thread_actions import ThreadActionDone, ThreadFileRequest
 from enikk_engine_openai.engine import OFF_REASON, OpenAiEngine, OpenAiEngineConfig
 from enikk_runtime.errors import EngineError
 from enikk_runtime.model import EngineJob
@@ -19,6 +23,8 @@ from enikk_runtime.testing import definition, prompt
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from agents import FunctionTool
 
 pytestmark = pytest.mark.anyio
 
@@ -167,3 +173,98 @@ def test_no_mcp_without_a_gateway_or_a_token(tmp_path: Path) -> None:
     assert _engine(tmp_path, lambda _: httpx.Response(500)).mcp_servers(job) == []
     with_gateway = _engine(tmp_path, lambda _: httpx.Response(500), gateway="http://gw.test")
     assert with_gateway.mcp_servers(job) == []
+
+
+class _Core:
+    """Records what the platform tools ask core."""
+
+    def __init__(self) -> None:
+        self.files: list[ThreadFileRequest] = []
+        self.remembered: list[RememberRequest] = []
+        self.asked: list[AskRequest] = []
+
+    async def remember(self, task_id: uuid.UUID, request: RememberRequest) -> MemoryWritten:
+        self.remembered.append(request)
+        return MemoryWritten(action="remembered", path="vault/Private/enikk/선호/x.md")
+
+    async def search_memory(self, task_id: uuid.UUID, request: MemorySearch) -> MemoryMatches:
+        return MemoryMatches(matches=())
+
+    async def post_thread_file(
+        self, task_id: uuid.UUID, request: ThreadFileRequest
+    ) -> ThreadActionDone:
+        self.files.append(request)
+        return ThreadActionDone(action="file")
+
+    async def ask(self, task_id: uuid.UUID, request: AskRequest) -> AskCreated:
+        self.asked.append(request)
+        return AskCreated(
+            request_id=uuid.uuid4(),
+            agent=request.agent,
+            expires_at=datetime(2026, 11, 29, tzinfo=UTC),
+        )
+
+
+def _with_core(tmp_path: Path, core: _Core) -> OpenAiEngine:
+    config = OpenAiEngineConfig(
+        base_url="http://llm.test/v1",
+        models=(MODEL,),
+        sessions_dir=tmp_path / "sessions",
+        tmp_root=tmp_path / "tmp",
+    )
+    return OpenAiEngine(config, memory=core, thread=core)  # type: ignore[arg-type]
+
+
+def _by_name(tools: list[FunctionTool]) -> dict[str, FunctionTool]:
+    return {tool.name: tool for tool in tools}
+
+
+def test_platform_tools_follow_the_definition(tmp_path: Path) -> None:
+    engine = _with_core(tmp_path, _Core())
+    names = set(_by_name(engine.platform_tools(_job())))
+    assert names == {"remember", "update_memory", "forget_memory", "recall", "send_file", "react"}
+    asking = set(_by_name(engine.platform_tools(_job(asks=("enikk",)))))
+    assert asking == names | {"ask_agent"}
+    off = _job(tools=ToolPolicy(platform_defaults=False), asks=("enikk",))
+    assert engine.platform_tools(off) == []
+    plain = OpenAiEngine(
+        OpenAiEngineConfig(base_url="http://x/v1", models=(MODEL,), sessions_dir=tmp_path)
+    )
+    assert plain.platform_tools(_job()) == []
+
+
+async def test_send_file_takes_files_from_the_sessions_tmp(tmp_path: Path) -> None:
+    core = _Core()
+    tools = _by_name(_with_core(tmp_path, core).platform_tools(_job()))
+    own = tmp_path / "tmp" / str(SESSION) / "files" / "report.txt"
+    own.parent.mkdir(parents=True)
+    own.write_text("정리 결과")
+    other = tmp_path / "tmp" / "someone-else.txt"
+    other.write_text("x")
+    sent = await tools["send_file"].on_invoke_tool(None, f'{{"path": "{own}"}}')  # type: ignore[arg-type]
+    refused = await tools["send_file"].on_invoke_tool(None, f'{{"path": "{other}"}}')  # type: ignore[arg-type]
+    broken = await tools["send_file"].on_invoke_tool(None, "not json")  # type: ignore[arg-type]
+    assert sent == "Done: sent."
+    assert str(refused).startswith("Error: Only files")
+    assert str(broken).startswith("Error:")
+    assert [f.filename for f in core.files] == ["report.txt"]
+
+
+async def test_memory_and_ask_go_to_core(tmp_path: Path) -> None:
+    core = _Core()
+    job = _job(asks=("enikk",))
+    tools = _by_name(_with_core(tmp_path, core).platform_tools(job))
+    kept = await tools["remember"].on_invoke_tool(
+        None,  # type: ignore[arg-type]
+        '{"kind": "fact", "title": "휴지통", "text": ".trash 를 쓴다"}',
+    )
+    found = await tools["recall"].on_invoke_tool(None, '{"query": "휴지통"}')  # type: ignore[arg-type]
+    asked = await tools["ask_agent"].on_invoke_tool(
+        None,  # type: ignore[arg-type]
+        '{"agent": "enikk", "request": "휴지통을 비워 줘", "reason": "공간"}',
+    )
+    assert str(kept).startswith("Done (remembered)")
+    assert found == "Nothing in the vault matches."
+    assert "request card for enikk" in str(asked)
+    assert core.remembered[0].lease_id == job.lease_id
+    assert core.asked[0].request == "휴지통을 비워 줘"

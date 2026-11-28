@@ -3,8 +3,9 @@ owner's local model (ADR-0057 §2).
 
 One task is one ``Runner.run``: the prompt is the instructions, the task input the user
 message. MCP tools come through agentgateway with core's token for the task (I-05).
-The conversation of a session is kept in a SQLite file per session on the shared volume
-(I-11). The model is called directly; the API needs no key.
+Platform tools (memory, send_file, react, ask_agent) call core through the runtime's
+ports (ADR-0057 §2). The conversation of a session is kept in a SQLite file per session
+on the shared volume (I-11). The model is called directly; the API needs no key.
 """
 
 from __future__ import annotations
@@ -16,8 +17,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 import openai
+import pydantic_core
 from agents import (
     Agent,
+    FunctionTool,
     ModelSettings,
     OpenAIChatCompletionsModel,
     Runner,
@@ -30,11 +33,15 @@ from pydantic import Field
 
 from enikk_contracts.common import Engine
 from enikk_kernel.models import FrozenModel
+from enikk_runtime import platform
 from enikk_runtime.errors import EngineError
 from enikk_runtime.model import EngineResult, TokenUsage
 
 if TYPE_CHECKING:
+    from agents import RunContextWrapper
+
     from enikk_runtime.model import EngineJob
+    from enikk_runtime.ports import MemoryKeeper, ThreadPoster
 
 PATH_PREFIX: Final = "/mcp/"
 OFF_STATUSES: Final = frozenset({502, 503, 504})
@@ -55,6 +62,9 @@ class OpenAiEngineConfig(FrozenModel):
     """Models a prompt may name (I-16)."""
     sessions_dir: Path
     """Where each session's conversation file is kept (the shared volume)."""
+    tmp_root: Path | None = None
+    """The shared volume's tmp: a session without a workspace may send files from
+    ``<tmp_root>/<session>`` (where the file server puts what it gets)."""
     mcp_gateway: str | None = None
     think: bool = False
     """Let the model think before answering; much slower on the local model."""
@@ -68,9 +78,16 @@ class OpenAiEngineConfig(FrozenModel):
 
 class OpenAiEngine:
     def __init__(
-        self, config: OpenAiEngineConfig, client: openai.AsyncOpenAI | None = None
+        self,
+        config: OpenAiEngineConfig,
+        client: openai.AsyncOpenAI | None = None,
+        *,
+        memory: MemoryKeeper | None = None,
+        thread: ThreadPoster | None = None,
     ) -> None:
         self._config = config
+        self._memory = memory
+        self._thread = thread
         self._client = client or openai.AsyncOpenAI(
             base_url=config.base_url,
             api_key=UNUSED_KEY,
@@ -100,6 +117,7 @@ class OpenAiEngine:
                     ),
                     model_settings=self.model_settings(),
                     mcp_servers=list(servers),
+                    tools=list(self.platform_tools(job)),
                 )
                 async with asyncio.timeout(limits.timeout_seconds):
                     result = await Runner.run(
@@ -144,6 +162,24 @@ class OpenAiEngine:
             extra_body={"chat_template_kwargs": {"enable_thinking": self._config.think}},
         )
 
+    def platform_tools(self, job: EngineJob) -> list[FunctionTool]:
+        """Memory and thread tools unless the definition turns platform defaults off;
+        ask_agent with them when it names agents to ask."""
+        if not job.definition.tools.platform_defaults:
+            return []
+        tools: list[platform.PlatformTool] = []
+        if self._memory is not None:
+            tools += platform.memory_tools(job, self._memory)
+        if self._thread is not None:
+            tools += platform.thread_tools(job, self._thread, roots=self._roots(job))
+        return [_function_tool(tool) for tool in tools]
+
+    def _roots(self, job: EngineJob) -> list[Path]:
+        roots = platform.workspace_roots(job)
+        if not roots and self._config.tmp_root is not None:
+            roots = [self._config.tmp_root / str(job.session_id)]
+        return roots
+
     def mcp_servers(self, job: EngineJob) -> list[MCPServerStreamableHttp]:
         """One server per granted MCP server, at ``<gateway>/mcp/<server>``, with only the
         granted tools. Nothing when the gateway is off or core gave no token."""
@@ -182,3 +218,25 @@ class OpenAiEngine:
 
     async def aclose(self) -> None:
         await self._client.close()
+
+
+def _function_tool(tool: platform.PlatformTool) -> FunctionTool:
+    """The SDK's tool for one platform tool. Errors go back to the model as text."""
+
+    async def invoke(_: RunContextWrapper[Any], raw: str) -> str:
+        try:
+            args = pydantic_core.from_json(raw or "{}")
+        except ValueError:
+            return "Error: the arguments must be a JSON object."
+        if not isinstance(args, dict):
+            return "Error: the arguments must be a JSON object."
+        reply = await tool.call(args)
+        return f"Error: {reply.text}" if reply.is_error else reply.text
+
+    return FunctionTool(
+        name=tool.name,
+        description=tool.description,
+        params_json_schema=tool.schema,
+        on_invoke_tool=invoke,
+        strict_json_schema=False,
+    )
