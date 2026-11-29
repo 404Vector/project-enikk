@@ -120,7 +120,7 @@ roleBindings:
 
 resources:
   requests: { cpu: 50m, memory: 128Mi }
-  limits: { memory: 320Mi }
+  limits: { memory: 1Gi }
 
 # PostSync check of the deployed core (ADR-0023 §2), as the enikk-smoke identity.
 selfcheck:
