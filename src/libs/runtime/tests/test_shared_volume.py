@@ -465,3 +465,17 @@ def test_the_note_names_the_attachments(tmp_path: Path, origin: Origin) -> None:
     text = with_workspace("봐 줘", ws, saved)
     assert f"- 첨부 파일: {ws.tmp_dir / 'attachments' / '1' / 'a.png'} (" in text
     assert "- 첨부 파일 b.zip: 받지 못했다(too large)" in text
+
+
+def test_the_note_marks_an_incomplete_attachment(tmp_path: Path, origin: Origin) -> None:
+    origin.commit("a.txt", "a\n")
+    ws = _workspaces(tmp_path, origin, _clock()).prepare(SESSION)
+    saved = (
+        SavedAttachment(
+            name="a.png",
+            path=ws.tmp_dir / "attachments" / "1" / "a.png",
+            incomplete="Slack 이 알려 준 100 바이트 중 10 바이트만 받았다",
+        ),
+    )
+    text = with_workspace("봐 줘", ws, saved)
+    assert "첨부가 불완전함: Slack 이 알려 준 100 바이트 중 10 바이트만 받았다." in text
