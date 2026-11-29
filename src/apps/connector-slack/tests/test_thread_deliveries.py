@@ -12,7 +12,7 @@ from enikk_connector_slack.inbound import InboundHandler
 from enikk_connector_slack.outbound import FILE_FAILED, OutboxRelay, RelayPolicy
 from enikk_connector_slack.ports import SlackDeliveryError
 from enikk_connector_slack.routing import Router
-from enikk_connector_slack.slack import SlackWebApi
+from enikk_connector_slack.slack import SlackWebApi, read_body
 from enikk_connector_slack.testing import BOT, CONFIG, OWNER, FakeCore, FakeSlack
 from enikk_contracts.attachments import MAX_ATTACHMENTS
 from enikk_contracts.common import ConnectorKind, ConversationRef
@@ -135,7 +135,9 @@ def test_attachments_beyond_the_limit_are_named_as_skipped() -> None:
 async def test_attachments_are_uploaded_after_the_acknowledgement() -> None:
     core, slack = FakeCore(), FakeSlack()
     slack.downloads["F1"] = PNG
-    handler = InboundHandler(core, slack, Router(CONFIG, bot_user_id=BOT), submit_timeout=1)
+    handler = InboundHandler(
+        core, slack, Router(CONFIG, bot_user_id=BOT), submit_timeout=1, retry_seconds=0
+    )
     files = [{"id": "F1", "name": "a.png", "size": len(PNG)}, {"id": "F2", "name": "b.png"}]
     callback = EventCallback(
         type="event_callback", event=_message(subtype="file_share", files=files)
@@ -169,3 +171,90 @@ async def test_a_download_address_outside_slack_is_refused() -> None:
 
     with pytest.raises(SlackDeliveryError, match="no Slack download address"):
         await api.download_file(SlackFile(id="F1", name="a.png"), 10)
+
+
+def _handler(core: FakeCore, slack: FakeSlack) -> InboundHandler:
+    return InboundHandler(
+        core, slack, Router(CONFIG, bot_user_id=BOT), submit_timeout=1, retry_seconds=0
+    )
+
+
+async def test_a_short_download_is_tried_again() -> None:
+    core, slack = FakeCore(), FakeSlack()
+    slack.download_sequences["F1"] = [PNG[:3], PNG]
+    file = SlackFile(id="F1", name="a.png", size=len(PNG))
+
+    await _handler(core, slack).upload_attachments(uuid.uuid4(), (file,))
+
+    (upload,) = [u for _, _, u in core.attachments]
+    assert upload.content_base64 is not None
+    assert base64.b64decode(upload.content_base64) == PNG
+    assert slack.download_calls == ["F1", "F1"]
+
+
+async def test_a_download_still_short_after_the_tries_keeps_the_longest_copy() -> None:
+    core, slack = FakeCore(), FakeSlack()
+    slack.download_sequences["F1"] = [PNG[:3], PNG[:5], PNG[:4]]
+    file = SlackFile(id="F1", name="a.png", size=len(PNG))
+
+    await _handler(core, slack).upload_attachments(uuid.uuid4(), (file,))
+
+    (upload,) = [u for _, _, u in core.attachments]
+    assert upload.content_base64 is not None
+    assert base64.b64decode(upload.content_base64) == PNG[:5]
+    assert slack.download_calls == ["F1", "F1", "F1"]
+
+
+async def test_a_transient_download_error_is_tried_again() -> None:
+    core, slack = FakeCore(), FakeSlack()
+    slack.download_sequences["F1"] = [
+        SlackDeliveryError("file F1: ClientPayloadError()", transient=True),
+        PNG,
+    ]
+    file = SlackFile(id="F1", name="a.png", size=len(PNG))
+
+    await _handler(core, slack).upload_attachments(uuid.uuid4(), (file,))
+
+    (upload,) = [u for _, _, u in core.attachments]
+    assert upload.failure is None
+
+
+async def test_transient_errors_on_every_try_are_reported_as_failed() -> None:
+    core, slack = FakeCore(), FakeSlack()
+    error = SlackDeliveryError("file F1: ClientPayloadError()", transient=True)
+    slack.download_sequences["F1"] = [error, error, error]
+    file = SlackFile(id="F1", name="a.png", size=len(PNG))
+
+    await _handler(core, slack).upload_attachments(uuid.uuid4(), (file,))
+
+    (upload,) = [u for _, _, u in core.attachments]
+    assert upload.failure == "file F1: ClientPayloadError()"
+
+
+class _Chunks:
+    """A body that arrives in pieces, as ``aiohttp.StreamReader`` gives it."""
+
+    def __init__(self, *chunks: bytes) -> None:
+        self._chunks = chunks
+
+    def iter_chunked(self, _: int) -> _Chunks:
+        self._left = list(self._chunks)
+        return self
+
+    def __aiter__(self) -> _Chunks:
+        return self
+
+    async def __anext__(self) -> bytes:
+        if not self._left:
+            raise StopAsyncIteration
+        return self._left.pop(0)
+
+
+async def test_the_whole_body_is_read_not_only_the_first_chunk() -> None:
+    body = await read_body(_Chunks(b"a" * 16_384, b"b" * 16_384, b"c"), 100_000)  # type: ignore[arg-type]
+    assert body == b"a" * 16_384 + b"b" * 16_384 + b"c"
+
+
+async def test_a_body_over_the_limit_is_refused() -> None:
+    with pytest.raises(SlackDeliveryError, match="larger than 5 bytes"):
+        await read_body(_Chunks(b"abc", b"def"), 5)  # type: ignore[arg-type]

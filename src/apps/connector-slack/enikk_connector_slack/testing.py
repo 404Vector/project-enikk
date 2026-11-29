@@ -217,8 +217,18 @@ class FakeSlack:
         self.channel_ids: dict[str, str] = {}
         self.unknown_emoji: set[str] = set()
         self.downloads: dict[str, bytes] = {}
+        self.download_sequences: dict[str, list[bytes | SlackDeliveryError]] = {}
+        """Answers given one per call, before ``downloads``."""
+        self.download_calls: list[str] = []
 
     async def download_file(self, file: SlackFile, limit: int) -> bytes:
+        self.download_calls.append(file.id)
+        sequence = self.download_sequences.get(file.id)
+        if sequence:
+            answer = sequence.pop(0)
+            if isinstance(answer, SlackDeliveryError):
+                raise answer
+            return answer
         found = self.downloads.get(file.id)
         if found is None:
             raise SlackDeliveryError(f"file {file.id}: download answered 404", transient=False)

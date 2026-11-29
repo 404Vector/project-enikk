@@ -30,11 +30,13 @@ _log = logging.getLogger(__name__)
 
 
 class SavedAttachment(FrozenModel):
-    """``path`` when saved; otherwise ``detail`` says why not."""
+    """``path`` when saved; otherwise ``detail`` says why not. ``incomplete`` when the
+    saved bytes are fewer or more than the size Slack gave: the file may be cut off."""
 
     name: str
     path: Path | None = None
     detail: str | None = None
+    incomplete: str | None = None
 
 
 async def save_attachments(
@@ -100,4 +102,17 @@ async def _fetch_one(
             "task %s: attachment %d not saved: %s", assignment.task_id, attachment.index, exc
         )
         return SavedAttachment(name=attachment.name, detail="저장하지 못했다")
+    if attachment.size > 0 and len(data) != attachment.size:
+        _log.warning(
+            "task %s: attachment %d has %d of %d bytes",
+            assignment.task_id,
+            attachment.index,
+            len(data),
+            attachment.size,
+        )
+        return SavedAttachment(
+            name=attachment.name,
+            path=path,
+            incomplete=f"Slack 이 알려 준 {attachment.size} 바이트 중 {len(data)} 바이트만 받았다",
+        )
     return SavedAttachment(name=attachment.name, path=path)

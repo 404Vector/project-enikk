@@ -75,3 +75,30 @@ async def test_a_core_error_is_kept_as_a_detail(tmp_path: Path) -> None:
     saved = await save_attachments(core, assignment, tmp_path, _no_sleep)
 
     assert saved == (SavedAttachment(name="a.png", detail="core 에서 받지 못했다"),)
+
+
+async def test_an_attachment_shorter_than_slack_said_is_marked_incomplete(tmp_path: Path) -> None:
+    core = FakeCore(ManualClock())
+    assignment = core.assign().model_copy(
+        update={"attachments": (TaskAttachment(index=0, name="a.png", size=256_756),)}
+    )
+    core.attachments[(assignment.task_id, 0)] = [READY]
+
+    (saved,) = await save_attachments(core, assignment, tmp_path, _no_sleep)
+
+    assert saved.path is not None
+    assert saved.path.read_bytes() == PNG
+    assert saved.incomplete == f"Slack 이 알려 준 256756 바이트 중 {len(PNG)} 바이트만 받았다"
+
+
+async def test_an_unknown_size_is_not_marked_incomplete(tmp_path: Path) -> None:
+    core = FakeCore(ManualClock())
+    assignment = core.assign().model_copy(
+        update={"attachments": (TaskAttachment(index=0, name="a.png", size=0),)}
+    )
+    core.attachments[(assignment.task_id, 0)] = [READY]
+
+    (saved,) = await save_attachments(core, assignment, tmp_path, _no_sleep)
+
+    assert saved.path is not None
+    assert saved.incomplete is None

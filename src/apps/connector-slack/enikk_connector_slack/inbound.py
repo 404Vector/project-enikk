@@ -6,7 +6,7 @@ import asyncio
 import base64
 import logging
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from enikk_connector_slack.events import MessageRef, SlackFile
 from enikk_connector_slack.marks import Mark, Marker, Reactions
@@ -14,6 +14,10 @@ from enikk_connector_slack.ports import SlackDeliveryError
 from enikk_contracts.attachments import MAX_ATTACHMENT_BYTES, AttachmentUpload
 from enikk_core_client import CoreApiError, CoreNotFoundError, CoreUnavailableError
 from enikk_kernel.models import FrozenModel
+
+DOWNLOAD_ATTEMPTS: Final = 3
+"""Tries per attachment when a download breaks off or comes back short."""
+RETRY_SECONDS: Final = 1.0
 
 if TYPE_CHECKING:
     from enikk_connector_slack.events import EventCallback
@@ -42,7 +46,9 @@ class InboundHandler:
         router: Router,
         submit_timeout: float,
         marker: Marker | None = None,
+        retry_seconds: float = RETRY_SECONDS,
     ) -> None:
+        self._retry_seconds = retry_seconds
         self._core = core
         self._slack = slack
         self._marker = Marker(slack, Reactions()) if marker is None else marker
@@ -95,7 +101,7 @@ class InboundHandler:
         A file that cannot be read is reported as failed, so the task does not wait for it."""
         for index, file in enumerate(files):
             try:
-                content = await self._slack.download_file(file, MAX_ATTACHMENT_BYTES)
+                content = await self._download(task_id, index, file)
             except SlackDeliveryError as exc:
                 _log.warning("task %s attachment %d not downloaded: %s", task_id, index, exc)
                 upload = AttachmentUpload(failure=str(exc)[:200] or "download failed")
@@ -105,3 +111,36 @@ class InboundHandler:
                 await self._core.upload_attachment(task_id, index, upload)
             except CoreApiError as exc:
                 _log.error("task %s attachment %d not uploaded: %s", task_id, index, exc)
+
+    async def _download(self, task_id: uuid.UUID, index: int, file: SlackFile) -> bytes:
+        """The file's bytes, tried again while a download breaks off or is shorter than
+        the size Slack gave. After the last try the longest copy is kept: the runtime
+        compares it with that size and marks it incomplete (ADR-0042 2b)."""
+        best = b""
+        error: SlackDeliveryError | None = None
+        for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+            if attempt > 1:
+                await asyncio.sleep(self._retry_seconds * (attempt - 1))
+            try:
+                content = await self._slack.download_file(file, MAX_ATTACHMENT_BYTES)
+            except SlackDeliveryError as exc:
+                if not exc.transient:
+                    raise
+                error = exc
+                _log.warning("task %s attachment %d: try %d: %s", task_id, index, attempt, exc)
+                continue
+            if file.size <= 0 or len(content) == file.size:
+                return content
+            _log.warning(
+                "task %s attachment %d: try %d got %d of %d bytes",
+                task_id,
+                index,
+                attempt,
+                len(content),
+                file.size,
+            )
+            if len(content) > len(best):
+                best = content
+        if best or error is None:
+            return best
+        raise error

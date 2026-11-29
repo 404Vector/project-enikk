@@ -42,6 +42,7 @@ EMOJI_NAME: Final = re.compile(r"[a-z0-9_+'\-]{1,100}")
 SLACK_FILES: Final = "https://files.slack.com/"
 """Attachments are downloaded only from here, so the bot token goes nowhere else."""
 DOWNLOAD_TIMEOUT: Final = aiohttp.ClientTimeout(total=120)
+DOWNLOAD_CHUNK: Final = 64 * 1024
 HTTP_OK: Final = 200
 
 _log = logging.getLogger(__name__)
@@ -157,12 +158,9 @@ class SlackWebApi:
                     raise SlackDeliveryError(
                         f"file {file.id}: download answered {response.status}", transient=False
                     )
-                content = await response.content.read(limit + 1)
+                return await read_body(response.content, limit)
         except (aiohttp.ClientError, TimeoutError) as exc:
             raise SlackDeliveryError(f"file {file.id}: {exc!r}", transient=True) from exc
-        if len(content) > limit:
-            raise SlackDeliveryError(f"larger than {limit} bytes", transient=False)
-        return content
 
     async def upload_text(
         self, channel: str, thread: str, filename: str, content: str, title: str
@@ -326,6 +324,19 @@ class SocketListener:
 
 async def _acknowledge(client: AsyncBaseSocketModeClient, request: SocketModeRequest) -> None:
     await client.send_socket_mode_response(SocketModeResponse(envelope_id=request.envelope_id))
+
+
+async def read_body(stream: aiohttp.StreamReader, limit: int) -> bytes:
+    """The whole body, read to the end of the stream.
+
+    ``StreamReader.read(n)`` returns as soon as some bytes are buffered, not ``n`` of
+    them, so reading once kept only the first chunk of a file (about 16 KB)."""
+    content = bytearray()
+    async for chunk in stream.iter_chunked(DOWNLOAD_CHUNK):
+        content += chunk
+        if len(content) > limit:
+            raise SlackDeliveryError(f"larger than {limit} bytes", transient=False)
+    return bytes(content)
 
 
 def _delivery_error(method: str, exc: SlackApiError) -> SlackDeliveryError:
