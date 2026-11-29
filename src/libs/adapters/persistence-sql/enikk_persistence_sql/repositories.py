@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -50,7 +50,7 @@ from enikk_persistence_sql.tables import (
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Sequence
+    from collections.abc import AsyncIterator, Sequence
     from datetime import date, datetime
 
     from sqlalchemy import ColumnElement
@@ -342,6 +342,10 @@ class SqlOutboxRepository:
         return int(counted or 0)
 
 
+TRANSCRIPT_STREAM_BATCH: Final = 16
+"""Transcript rows fetched from the server-side cursor at a time (ADR-0058)."""
+
+
 class SqlTranscriptRepository:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
@@ -375,14 +379,18 @@ class SqlTranscriptRepository:
         await _flush(self._db, f"transcript of session {session_id}")
         return len(added)
 
-    async def load(self, session_id: uuid.UUID, key: TranscriptKey) -> Sequence[TranscriptEntry]:
+    async def stream(
+        self, session_id: uuid.UUID, key: TranscriptKey
+    ) -> AsyncIterator[TranscriptEntry]:
         subpath = key.subpath or MAIN_SUBPATH
-        rows = await self._db.scalars(
+        rows = await self._db.stream_scalars(
             select(TranscriptEntryRow.entry)
             .where(*_transcript(session_id, key.project_key, key.engine_session_id, subpath))
             .order_by(TranscriptEntryRow.id)
+            .execution_options(yield_per=TRANSCRIPT_STREAM_BATCH)
         )
-        return list(rows)
+        async for entry in rows:
+            yield entry
 
     async def subpaths(
         self, session_id: uuid.UUID, project_key: str, engine_session_id: str

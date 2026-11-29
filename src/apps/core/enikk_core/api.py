@@ -10,8 +10,9 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Final
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from enikk_contracts import routes
 from enikk_contracts.approvals import (
@@ -133,6 +134,7 @@ from enikk_contracts.transcripts import (
     SubpathQuery,
     TranscriptAppend,
     TranscriptAppended,
+    TranscriptEntry,
     TranscriptLoaded,
     TranscriptQuery,
     TranscriptSubpaths,
@@ -590,7 +592,8 @@ def create_app(services: CoreServices, *, run_reaper: bool = True) -> FastAPI:
     async def load_transcript(task_id: uuid.UUID, request: Request) -> Response:
         scope = _worker(await gate.admit(request))
         query = await _parse(request, TranscriptQuery)
-        return _json(await usecases.load_transcript(scope, task_id, query))
+        entries = await usecases.stream_transcript(scope, task_id, query)
+        return StreamingResponse(_transcript_body(entries), media_type="application/json")
 
     @app.post(routes.TRANSCRIPT_SUBPATHS, responses={200: {"model": TranscriptSubpaths}})
     @requires("runtime")
@@ -736,6 +739,19 @@ def verify_declared_roles(app: FastAPI) -> None:
 
 def _json(model: Contract, status: int = 200) -> Response:
     return Response(model.model_dump_json(), status_code=status, media_type="application/json")
+
+
+_TRANSCRIPT_ENTRY: Final = TypeAdapter[TranscriptEntry](TranscriptEntry)
+
+
+async def _transcript_body(entries: AsyncIterator[TranscriptEntry]) -> AsyncIterator[bytes]:
+    """A ``TranscriptLoaded`` body written one entry at a time (ADR-0058)."""
+    yield b'{"entries":['
+    separator = b""
+    async for entry in entries:
+        yield separator + _TRANSCRIPT_ENTRY.dump_json(entry)
+        separator = b","
+    yield b"]}"
 
 
 async def _parse[T: Contract](request: Request, model: type[T]) -> T:

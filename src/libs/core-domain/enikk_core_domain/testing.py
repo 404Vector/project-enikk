@@ -53,7 +53,7 @@ from enikk_core_domain.schedules import Schedule, ScheduleRun
 from enikk_core_domain.transcripts import MAIN_SUBPATH, entry_uuid, new_entries
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
     from types import TracebackType
 
     from pydantic import SecretStr
@@ -61,7 +61,7 @@ if TYPE_CHECKING:
     from enikk_contracts.credentials import CredentialName
     from enikk_contracts.transcripts import TranscriptEntry
     from enikk_core_domain.auth import ServiceIdentity
-    from enikk_core_domain.ports import UnitOfWorkFactory
+    from enikk_core_domain.ports import UnitOfWork, UnitOfWorkFactory
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -611,8 +611,11 @@ class _Transcripts:
         self._s.transcripts[slot] = (*stored, *added)
         return len(added)
 
-    async def load(self, session_id: uuid.UUID, key: TranscriptKey) -> Sequence[TranscriptEntry]:
-        return self._s.transcripts.get(_slot(session_id, key), ())
+    async def stream(
+        self, session_id: uuid.UUID, key: TranscriptKey
+    ) -> AsyncIterator[TranscriptEntry]:
+        for entry in self._s.transcripts.get(_slot(session_id, key), ()):
+            yield entry
 
     async def subpaths(
         self, session_id: uuid.UUID, project_key: str, engine_session_id: str
@@ -1089,14 +1092,35 @@ async def check_transcripts(new_uow: UnitOfWorkFactory) -> None:
     async with new_uow() as uow:
         await uow.transcripts.append(owner.id, main, ({"uuid": "rolled-back"},))
     async with new_uow() as uow:
-        loaded = list(await uow.transcripts.load(owner.id, main))
+        loaded = await _streamed(uow, owner.id, main)
         _expect(loaded == [*first, {"uuid": "c"}], "append order without duplicates")
-        _expect(list(await uow.transcripts.load(owner.id, sub)) == [{"uuid": "a"}], "subpath")
-        _expect(list(await uow.transcripts.load(other.id, main)) == [{"uuid": "z"}], "per session")
+        _expect(await _streamed(uow, owner.id, sub) == [{"uuid": "a"}], "subpath")
+        _expect(await _streamed(uow, other.id, main) == [{"uuid": "z"}], "per session")
         subpaths = list(await uow.transcripts.subpaths(owner.id, "p", "s1"))
         _expect(subpaths == ["subagents/agent-1"], "subpaths")
         missing = TranscriptKey(project_key="p", engine_session_id="missing")
-        _expect(not await uow.transcripts.load(owner.id, missing), "unknown transcript is empty")
+        _expect(not await _streamed(uow, owner.id, missing), "unknown transcript is empty")
+
+
+async def check_transcript_streams_in_order_across_batches(new_uow: UnitOfWorkFactory) -> None:
+    owner = session(thread="1")
+    main = TranscriptKey(project_key="p", engine_session_id="s1")
+    many: tuple[TranscriptEntry, ...] = tuple({"uuid": f"e{n}", "n": n} for n in range(100))
+    async with new_uow() as uow:
+        await uow.sessions.add(owner)
+        await uow.transcripts.append(owner.id, main, many[:60])
+        await uow.commit()
+    async with new_uow() as uow:
+        await uow.transcripts.append(owner.id, main, many[60:])
+        await uow.commit()
+    async with new_uow() as uow:
+        _expect(await _streamed(uow, owner.id, main) == list(many), "every entry in order")
+
+
+async def _streamed(
+    uow: UnitOfWork, session_id: uuid.UUID, key: TranscriptKey
+) -> list[TranscriptEntry]:
+    return [entry async for entry in uow.transcripts.stream(session_id, key)]
 
 
 async def check_isolated_tasks_stay_out_of_shared_queue(new_uow: UnitOfWorkFactory) -> None:
@@ -1604,6 +1628,7 @@ CONFORMANCE_CHECKS: tuple[Callable[[UnitOfWorkFactory], Awaitable[None]], ...] =
     check_claim_skips_locked_session,
     check_claim_expired,
     check_transcripts,
+    check_transcript_streams_in_order_across_batches,
     check_isolated_tasks_stay_out_of_shared_queue,
     check_dispatches,
     check_delegated_session_round_trip,

@@ -58,7 +58,7 @@ from enikk_contracts.thread_actions import (
     ScheduleTarget,
     SlackWorkspaceReceived,
 )
-from enikk_contracts.transcripts import TranscriptAppended, TranscriptLoaded, TranscriptSubpaths
+from enikk_contracts.transcripts import TranscriptAppended, TranscriptSubpaths
 from enikk_core.slack_links import SlackMessage, event_message, permalink
 from enikk_core.wakeups import delegation_event_text
 from enikk_core_domain.errors import (
@@ -74,7 +74,7 @@ from enikk_core_domain.thread_context import MAX_MESSAGES, with_thread_context
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Awaitable, Callable
+    from collections.abc import AsyncIterator, Awaitable, Callable
     from datetime import datetime
 
     from pydantic import SecretStr
@@ -97,7 +97,13 @@ if TYPE_CHECKING:
         ThreadFileRequest,
         ThreadReactionRequest,
     )
-    from enikk_contracts.transcripts import SubpathQuery, TranscriptAppend, TranscriptQuery
+    from enikk_contracts.transcripts import (
+        SubpathQuery,
+        TranscriptAppend,
+        TranscriptEntry,
+        TranscriptKey,
+        TranscriptQuery,
+    )
     from enikk_core.github_tokens import SessionGitHubTokens
     from enikk_core.mcp_tokens import McpTokenIssuer
     from enikk_core.memory import MemoryService
@@ -780,13 +786,20 @@ class CoreUseCases:
             await uow.commit()
         return TranscriptAppended(stored=stored)
 
-    async def load_transcript(
+    async def stream_transcript(
         self, scope: WorkerScope, task_id: uuid.UUID, query: TranscriptQuery
-    ) -> TranscriptLoaded:
+    ) -> AsyncIterator[TranscriptEntry]:
+        """Check the lease now, then hand back the entries to stream (ADR-0058)."""
         async with self._uow() as uow:
             task = await self._leased_task(uow, scope, task_id, query.lease_id)
-            entries = await uow.transcripts.load(task.session_id, query.key)
-        return TranscriptLoaded(entries=tuple(entries))
+        return self._transcript_entries(task.session_id, query.key)
+
+    async def _transcript_entries(
+        self, session_id: uuid.UUID, key: TranscriptKey
+    ) -> AsyncIterator[TranscriptEntry]:
+        async with self._uow() as uow:
+            async for entry in uow.transcripts.stream(session_id, key):
+                yield entry
 
     async def transcript_subpaths(
         self, scope: WorkerScope, task_id: uuid.UUID, query: SubpathQuery

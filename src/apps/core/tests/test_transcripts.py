@@ -77,6 +77,25 @@ async def test_lease_holder_appends_and_loads(slack: CoreClient, claude: CoreCli
     assert subpaths.subpaths == ("subagents/agent-a",)
 
 
+async def test_long_transcript_streams_back_unchanged(
+    slack: CoreClient, claude: CoreClient
+) -> None:
+    task = await _assignment(slack, claude, "1.0")
+    many: tuple[TranscriptEntry, ...] = tuple(
+        {"uuid": f"u{n}", "text": f'줄 {n} "quoted" \\ \n', "data": "A" * 1000, "n": n}
+        for n in range(250)
+    )
+    for start in range(0, len(many), 100):
+        await claude.append_transcript(
+            task.task_id,
+            TranscriptAppend(lease_id=task.lease_id, key=MAIN, entries=many[start : start + 100]),
+        )
+    loaded = await claude.load_transcript(
+        task.task_id, TranscriptQuery(lease_id=task.lease_id, key=MAIN)
+    )
+    assert loaded.entries == many
+
+
 async def test_transcripts_are_scoped_to_the_session(slack: CoreClient, claude: CoreClient) -> None:
     first = await _assignment(slack, claude, "1.0")
     await claude.append_transcript(
