@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Protocol, Self
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Sequence
+    from collections.abc import AsyncIterator, Sequence
     from datetime import date, datetime
     from types import TracebackType
 
@@ -162,8 +162,12 @@ class TranscriptRepository(Protocol):
         """
         ...
 
-    async def load(self, session_id: uuid.UUID, key: TranscriptKey) -> Sequence[TranscriptEntry]:
-        """Entries in append order; empty when nothing was stored."""
+    def stream(self, session_id: uuid.UUID, key: TranscriptKey) -> AsyncIterator[TranscriptEntry]:
+        """Entries in append order, a few at a time; none when nothing was stored.
+
+        Holds the unit of work's connection until the iterator is exhausted or closed
+        (ADR-0058).
+        """
         ...
 
     async def subpaths(
