@@ -20,7 +20,7 @@ ADR-0001 ~ ADR-0030 의 본문은 결정 당시의 기록이라 고치지 않았
 | [0011](0011-core-persistence-and-api.md) | enikk-core 의 저장소·작업 큐·API·데이터 모델링 | 승인 | 2026-11-21 |
 | [0012](0012-core-skeleton-implementation.md) | enikk-core 골격 구현 세부 결정 | 승인 (§1 은 ADR-0030 으로 부분 대체) | 2026-11-21 |
 | [0013](0013-credentials-local-file-core-broker.md) | 비밀값은 소유자 PC 의 파일이 원본이고, core 가 서비스에 나눠 준다 | 승인 | 2026-11-22 |
-| [0014](0014-engine-transcripts-in-core.md) | 엔진 대화 이력(트랜스크립트)은 core 가 저장한다 | 승인 | 2026-11-22 |
+| [0014](0014-engine-transcripts-in-core.md) | 엔진 대화 이력(트랜스크립트)은 core 가 저장한다 | 승인 (load 응답 방식은 ADR-0058) | 2026-11-22 |
 | [0015](0015-runtime-worker.md) | 런타임 공통 작업 처리 흐름 | 승인 | 2026-11-22 |
 | [0016](0016-langfuse-adapter.md) | Langfuse 어댑터 — 프롬프트 조회와 트레이스 전송 설정 | 승인 | 2026-11-22 |
 | [0017](0017-claude-engine-runtime.md) | Claude 엔진 런타임 — 도구 차단, 대화 이어 가기, 트레이스 | 승인 (공용 역할의 도구 차단과 토큰 전달 방식은 ADR-0033 으로 부분 대체) | 2026-11-22 |
@@ -64,6 +64,7 @@ ADR-0001 ~ ADR-0030 의 본문은 결정 당시의 기록이라 고치지 않았
 | [0055](0055-sftpgo-file-store-over-the-tailnet.md) | 소유자의 SFTPGo 파일 저장소를 tailnet 으로 쓴다 | 승인 (§1~§4·§7 구현, §6 완료) | 2026-11-28 |
 | [0056](0056-local-llm-tool-server.md) | 소유자 노트북의 로컬 LLM 을 도구 서버로 쓴다 | 승인 (구현) | 2026-11-28 |
 | [0057](0057-soda-file-store-agent-on-the-local-model.md) | 로컬 모델로 도는 파일 저장소 관리 에이전트 소다 | 승인 (구현) | 2026-11-28 |
+| [0058](0058-stream-transcript-load.md) | 대화 이력 load 는 스트리밍으로 응답한다 | 승인 (구현) | 2026-11-29 |
 
 ## 상태 정의
 
