@@ -432,8 +432,9 @@ class MemoryService:
     async def write_note(self, task_id: uuid.UUID, request: NoteWrite) -> NoteWritten:
         """Create or replace a public note, one of enikk's reference notes or, for a role
         granted ``vault-private``, one of the owner's unpublished notes. Refuses to
-        publish or unpublish a note."""
-        task, _ = await self._origin(task_id)
+        publish or unpublish a note. A scheduled run only creates notes or replaces
+        drafts (ADR-0059)."""
+        task, scheduled = await self._note_origin(task_id)
         path = request.path
         reference = self.layout.is_reference(path)
         private = self.layout.private(path)
@@ -460,11 +461,17 @@ class MemoryService:
                 raise PermissionDeniedError(
                     "a new note must have draft: true in its frontmatter; the owner publishes it"
                 )
-            if (
-                current is not None
-                and not private
-                and is_draft(await self._vault.text(token, current)) != draft
-            ):
+            was_draft = (
+                None
+                if current is None or private
+                else is_draft(await self._vault.text(token, current))
+            )
+            if scheduled and current is not None and (private or not was_draft):
+                raise PermissionDeniedError(
+                    "a scheduled run only creates notes or replaces drafts; "
+                    "it leaves published and the owner's existing notes alone"
+                )
+            if was_draft is not None and was_draft != draft:
                 raise PermissionDeniedError(
                     "a write cannot change the note's draft flag; the owner publishes "
                     "or unpublishes it"
@@ -709,6 +716,21 @@ class MemoryService:
         if session.conversation.connector is not ConnectorKind.SLACK:
             raise PermissionDeniedError("only work the owner started in Slack may change memory")
         return task, session
+
+    async def _note_origin(self, task_id: uuid.UUID) -> tuple[Task, bool]:
+        """The task and whether a schedule started it; refuse unless the owner started the
+        work in Slack or core started it on a schedule (ADR-0059)."""
+        async with self._uow() as uow:
+            task = await uow.tasks.get_for_update(task_id)
+            session = None if task is None else await uow.sessions.get(task.session_id)
+        if task is None or session is None:
+            raise NotFoundError(f"task {task_id} not found")
+        connector = session.conversation.connector
+        if connector not in (ConnectorKind.SLACK, ConnectorKind.SCHEDULE):
+            raise PermissionDeniedError(
+                "only work the owner started in Slack or a schedule run may write notes"
+            )
+        return task, connector is ConnectorKind.SCHEDULE
 
     async def _enikks_note(self, path: str) -> VaultNote:
         if not self.layout.is_enikks(path) or ".." in path.split("/"):

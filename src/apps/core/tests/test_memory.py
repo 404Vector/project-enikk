@@ -431,6 +431,45 @@ async def test_public_writes_refuse_publishing_hidden_folders_secrets_and_others
     assert "vault/Garden/새 글.md" not in vault.notes
 
 
+async def test_a_scheduled_run_creates_notes_and_replaces_only_drafts(
+    harness: Harness, vault: VaultApi, writer: FakeWriter
+) -> None:
+    import uuid
+
+    from enikk_contracts.memory import NoteWrite, RememberRequest
+    from enikk_core_domain.errors import PermissionDeniedError
+
+    keeper = _granted_keeper(harness, vault, writer)
+    _, run = await _owner_task(harness, "schedule")
+
+    async def write(path: str, text: str) -> str:
+        written = await keeper.write_note(
+            run.id,  # type: ignore[attr-defined]
+            NoteWrite(lease_id=uuid.uuid4(), path=path, text=text),
+        )
+        return written.action
+
+    assert await write(POST, DRAFT_POST) == "created"
+    assert await write(POST, DRAFT_POST + "\n고침\n") == "updated"
+    assert await write(PRIVATE_NOTE, "# 일기\n") == "created"
+    vault.put(OWNER_NOTE, PUBLISHED)
+    with pytest.raises(PermissionDeniedError, match="scheduled run"):
+        await write(OWNER_NOTE, PUBLISHED.replace("소유자의 글", "고친 글"))
+    with pytest.raises(PermissionDeniedError, match="scheduled run"):
+        await write(PRIVATE_NOTE, "# 일기\n\n덮어씀\n")
+    with pytest.raises(PermissionDeniedError, match="draft"):
+        await write("vault/Garden/새 글.md", "# 새 글\n\n바로 공개\n")
+    with pytest.raises(PermissionDeniedError, match="Slack"):
+        await keeper.remember(
+            run.id,  # type: ignore[attr-defined]
+            RememberRequest(
+                lease_id=uuid.uuid4(), kind=NoteKind.FACT, title="x", text="예약에서 기억"
+            ),
+        )
+    assert vault.notes[OWNER_NOTE][1] == PUBLISHED
+    assert vault.notes[PRIVATE_NOTE][1] == "# 일기\n"
+
+
 def test_drafts_follow_the_blogs_rule() -> None:
     from enikk_core.memory import is_draft
 
