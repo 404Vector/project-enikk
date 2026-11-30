@@ -65,6 +65,7 @@ ADR-0001 ~ ADR-0030 의 본문은 결정 당시의 기록이라 고치지 않았
 | [0056](0056-local-llm-tool-server.md) | 소유자 노트북의 로컬 LLM 을 도구 서버로 쓴다 | 승인 (구현) | 2026-11-28 |
 | [0057](0057-soda-file-store-agent-on-the-local-model.md) | 로컬 모델로 도는 파일 저장소 관리 에이전트 소다 | 승인 (구현) | 2026-11-28 |
 | [0058](0058-stream-transcript-load.md) | 대화 이력 load 는 스트리밍으로 응답한다 | 승인 (구현) | 2026-11-29 |
+| [0059](0059-schedule-runs-write-draft-notes.md) | 예약 회차는 새 노트와 초안만 쓴다 | 승인 (구현) | 2026-11-30 |
 
 ## 상태 정의
 
