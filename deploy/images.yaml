@@ -10,4 +10,5 @@ apps:
   - unity
   - files
   - localllm
+  - comfyui
   - runtime-openai

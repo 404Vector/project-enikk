@@ -1,0 +1,5 @@
+apiVersion: v2
+name: enikk-comfyui
+description: The owner's ComfyUI on the tailnet as MCP tools (ADR-0060)
+type: application
+version: 0.1.0

@@ -88,6 +88,7 @@ class Service(StrEnum):
     UNITY = "unity"
     FILES = "files"
     LOCALLLM = "localllm"
+    COMFYUI = "comfyui"
     AGENTGATEWAY = "agentgateway"
 
 
