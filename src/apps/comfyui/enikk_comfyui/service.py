@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import secrets
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Final
 from pydantic import Field, TypeAdapter, ValidationError
 
 from enikk_comfyui.comfy_api import DETAIL_CHARS, ComfyError, ComfyOffError
+from enikk_comfyui.defaults import DefaultModels, GenerateRequest, default_workflow
 from enikk_comfyui.files import slug
 from enikk_kernel.errors import EnikkError
 from enikk_kernel.models import FrozenModel
@@ -25,6 +27,8 @@ if TYPE_CHECKING:
 MAX_NODE_NAMES: Final = 500
 MAX_NODE_DETAILS: Final = 20
 STATUS_SECONDS: Final = 10.0
+REFERENCE_FOLDER: Final = "enikk"
+"""ComfyUI input subfolder for comfy_generate's reference images."""
 _WORKFLOW: Final = TypeAdapter(dict[str, Any])
 
 
@@ -55,6 +59,8 @@ class RunResult(FrozenModel):
     texts: dict[str, Any] = Field(default_factory=dict)
     errors: tuple[str, ...] = ()
     detail: str = ""
+    seed: int | None = None
+    """The seed comfy_generate used, to make the same image again."""
 
 
 class UploadResult(FrozenModel):
@@ -76,6 +82,7 @@ class ComfyService:
         api: ComfyApi,
         workspace: Workspace,
         limits: Limits,
+        models: DefaultModels,
         *,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         sleep: Callable[[float], Any] = asyncio.sleep,
@@ -84,6 +91,7 @@ class ComfyService:
         self._api = api
         self._workspace = workspace
         self._limits = limits
+        self._models = models
         self._now = now
         self._sleep = sleep
         self._monotonic = monotonic
@@ -101,6 +109,43 @@ class ComfyService:
         queued = await self._api.queue(graph, client_id=f"enikk-{session}")
         prompt_id = str(queued["prompt_id"])
         return await self._wait(session, prompt_id, name=name, wait_seconds=wait_seconds)
+
+    async def generate(
+        self,
+        session: uuid.UUID,
+        *,
+        prompt: str,
+        negative_prompt: str,
+        width: int,
+        height: int,
+        steps: int | None,
+        cfg: float | None,
+        seed: int | None,
+        references: list[str],
+        name: str,
+        wait_seconds: float,
+    ) -> RunResult:
+        uploaded = [
+            (await self.upload(session, path, subfolder=REFERENCE_FOLDER, overwrite=True)).name
+            for path in references
+        ]
+        chosen = seed if seed is not None else secrets.randbelow(2**32)
+        request = GenerateRequest(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            width=width,
+            height=height,
+            steps=steps or self._models.steps,
+            cfg=cfg if cfg is not None else self._models.cfg,
+            seed=chosen,
+            references=tuple(uploaded),
+        )
+        graph = default_workflow(self._models, request)
+        queued = await self._api.queue(graph, client_id=f"enikk-{session}")
+        result = await self._wait(
+            session, str(queued["prompt_id"]), name=name, wait_seconds=wait_seconds
+        )
+        return result.model_copy(update={"seed": chosen})
 
     async def result(
         self, session: uuid.UUID, prompt_id: str, *, name: str, wait_seconds: float

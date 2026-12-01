@@ -16,6 +16,7 @@ from starlette.testclient import TestClient
 
 from enikk_comfyui.app import HEALTH_PATH, MCP_PATH, create_app
 from enikk_comfyui.comfy_api import ComfyApi, ComfyError
+from enikk_comfyui.defaults import DefaultModels
 from enikk_comfyui.files import LocalFileError, Workspace
 from enikk_comfyui.service import ComfyService, Limits, RequestError
 from enikk_comfyui.tools import TOOLS
@@ -40,6 +41,16 @@ WORKFLOW = {
     "9": {"class_type": "SaveImage", "inputs": {"images": ["8", 0], "filename_prefix": "x"}}
 }
 PNG = b"\x89PNG-bytes"
+MODELS = DefaultModels(
+    unet="qwen_image_2.1_int8_convrot.safetensors",
+    clip="qwen3vl_8b_w4a8.safetensors",
+    clip_type="qwen_image",
+    vae="qwen_image_2.1_vae_bf16.safetensors",
+    steps=25,
+    cfg=1.0,
+    sampler="euler",
+    scheduler="simple",
+)
 
 
 class FakeComfy:
@@ -69,7 +80,10 @@ class FakeComfy:
             return httpx.Response(200, content=PNG)
         if path == "/upload/image":
             self.uploads.append((request.headers["content-type"], request.content))
-            return httpx.Response(200, json={"name": "hero.png", "subfolder": "", "type": "input"})
+            folder = "enikk" if b'name="subfolder"\r\n\r\nenikk' in request.content else ""
+            return httpx.Response(
+                200, json={"name": "hero.png", "subfolder": folder, "type": "input"}
+            )
         if path == "/system_stats":
             return httpx.Response(200, json={"devices": [{"name": "RTX 3060 Ti"}]})
         if path == "/queue":
@@ -123,6 +137,7 @@ def _service(tmp_path: Path, comfy: FakeComfy, *, max_wait: float = 30.0) -> Com
         ComfyApi(http, BASE, timeout=5.0),
         Workspace(tmp_path),
         Limits(max_wait_seconds=max_wait, poll_seconds=1.0, max_bytes=1024 * 1024),
+        MODELS,
         now=lambda: WHEN,
         sleep=no_sleep,
         monotonic=lambda: next(clock),
@@ -150,6 +165,59 @@ async def test_run_saves_outputs_in_the_threads_tmp(tmp_path: Path) -> None:
     assert saved.comfy_file == "output/x_00001_.png"
     assert (tmp_path / saved.path).read_bytes() == PNG
     assert result.texts == {"12": {"text": ["a caption"]}}
+
+
+async def test_generate_uses_the_default_models(tmp_path: Path) -> None:
+    comfy = FakeComfy()
+    result = await _service(tmp_path, comfy).generate(
+        SESSION,
+        prompt="a red robot",
+        negative_prompt="",
+        width=768,
+        height=1024,
+        steps=None,
+        cfg=None,
+        seed=None,
+        references=[],
+        name="robot",
+        wait_seconds=60,
+    )
+    assert result.state == "done"
+    assert result.seed is not None
+    graph = comfy.queued[0]["prompt"]
+    assert graph["1"]["inputs"]["unet_name"] == MODELS.unet
+    assert graph["2"]["inputs"] == {"clip_name": MODELS.clip, "type": "qwen_image"}
+    assert graph["3"]["inputs"]["vae_name"] == MODELS.vae
+    assert graph["5"]["inputs"] == {"width": 768, "height": 1024, "batch_size": 1}
+    sampler = graph["6"]["inputs"]
+    assert (sampler["steps"], sampler["cfg"], sampler["seed"]) == (25, 1.0, result.seed)
+    assert sampler["latent_image"] == ["5", 0]
+
+
+async def test_generate_with_references_uploads_and_links_them(tmp_path: Path) -> None:
+    comfy = FakeComfy()
+    _own(tmp_path, "images/hero.png", PNG)
+    result = await _service(tmp_path, comfy).generate(
+        SESSION,
+        prompt="make it blue",
+        negative_prompt="",
+        width=1024,
+        height=1024,
+        steps=30,
+        cfg=2.5,
+        seed=7,
+        references=["images/hero.png"],
+        name="",
+        wait_seconds=60,
+    )
+    assert result.seed == 7
+    assert len(comfy.uploads) == 1
+    graph = comfy.queued[0]["prompt"]
+    assert graph["101"] == {"class_type": "LoadImage", "inputs": {"image": "enikk/hero.png"}}
+    assert graph["4"]["inputs"]["images.image_1"] == ["101", 0]
+    assert graph["6"]["inputs"]["latent_image"] == ["4", 2]
+    assert "5" not in graph
+    assert (graph["6"]["inputs"]["steps"], graph["6"]["inputs"]["cfg"]) == (30, 2.5)
 
 
 async def test_workflow_from_a_file_and_bad_inputs(tmp_path: Path) -> None:

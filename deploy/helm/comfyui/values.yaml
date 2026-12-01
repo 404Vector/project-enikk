@@ -18,6 +18,17 @@ requestSeconds: 60
 # Longest one tool call waits for a run. Keep it under the gateway's timeout of the
 # /mcp/comfyui route (330 s).
 maxWaitSeconds: 290
+# comfy_generate's default workflow (ADR-0060 §4): the owner's Qwen-Image 2.1 models.
+# Files must exist in ComfyUI's diffusion_models, text_encoders and vae folders.
+defaults:
+  unet: qwen_image_2.1_int8_convrot.safetensors
+  clip: qwen3vl_8b_w4a8.safetensors
+  clipType: qwen_image
+  vae: qwen_image_2.1_vae_bf16.safetensors
+  steps: 25
+  cfg: 1
+  sampler: euler
+  scheduler: simple
 # Largest upload or result file.
 maxFileMb: 200
 

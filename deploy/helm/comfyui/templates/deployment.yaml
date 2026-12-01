@@ -52,6 +52,22 @@ spec:
               value: {{ .Values.requestSeconds | quote }}
             - name: ENIKK_COMFYUI_MAX_WAIT_SECONDS
               value: {{ .Values.maxWaitSeconds | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_UNET
+              value: {{ .Values.defaults.unet | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_CLIP
+              value: {{ .Values.defaults.clip | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_CLIP_TYPE
+              value: {{ .Values.defaults.clipType | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_VAE
+              value: {{ .Values.defaults.vae | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_STEPS
+              value: {{ .Values.defaults.steps | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_CFG
+              value: {{ .Values.defaults.cfg | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_SAMPLER
+              value: {{ .Values.defaults.sampler | quote }}
+            - name: ENIKK_COMFYUI_DEFAULT_SCHEDULER
+              value: {{ .Values.defaults.scheduler | quote }}
             - name: ENIKK_COMFYUI_MAX_FILE_MB
               value: {{ .Values.maxFileMb | quote }}
             - name: ENIKK_COMFYUI_WORKSPACE

@@ -20,6 +20,15 @@ class ComfySettings(ServiceSettings, env_prefix="ENIKK_COMFYUI_"):
     """Longest a run may be waited for in one tool call; the gateway allows 330 s."""
     poll_seconds: float = Field(default=1.5, gt=0)
     """How often a running prompt's history is checked."""
+    default_unet: str = "qwen_image_2.1_int8_convrot.safetensors"
+    """comfy_generate's diffusion model (ADR-0060 §4)."""
+    default_clip: str = "qwen3vl_8b_w4a8.safetensors"
+    default_clip_type: str = "qwen_image"
+    default_vae: str = "qwen_image_2.1_vae_bf16.safetensors"
+    default_steps: int = Field(default=25, ge=1, le=150)
+    default_cfg: float = Field(default=1.0, ge=0, le=30)
+    default_sampler: str = "euler"
+    default_scheduler: str = "simple"
     max_file_mb: int = Field(default=200, ge=1, le=4096)
     """Largest file one upload or one result download may be."""
     workspace: Path = Path("/data")
