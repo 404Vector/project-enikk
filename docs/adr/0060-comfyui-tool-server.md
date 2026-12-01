@@ -26,7 +26,7 @@
 - 비밀값이 없다. ComfyUI 가 키를 받지 않는다.
 
 ### 2. 도구와 토큰
-- 아홉 개를 모두 연다: `comfy_run`(API 형식 워크플로 아무것이나 실행, 직접 또는 스레드의 JSON 파일), `comfy_result`(오래 걸린 실행의 결과 받기), `comfy_upload_image`(스레드의 이미지를 ComfyUI 입력 폴더로), `comfy_status`, `comfy_models`, `comfy_nodes`, `comfy_history`, `comfy_interrupt`, `comfy_free`. 워크플로 내용은 제한하지 않는다.
+- 아홉 개를 모두 연다(§4 의 `comfy_generate` 를 더해 열 개): `comfy_run`(API 형식 워크플로 아무것이나 실행, 직접 또는 스레드의 JSON 파일), `comfy_result`(오래 걸린 실행의 결과 받기), `comfy_upload_image`(스레드의 이미지를 ComfyUI 입력 폴더로), `comfy_status`, `comfy_models`, `comfy_nodes`, `comfy_history`, `comfy_interrupt`, `comfy_free`. 워크플로 내용은 제한하지 않는다.
 - 한 호출은 실행을 최대 290초 기다린다. 끝나지 않으면 `running` 과 `prompt_id` 를 돌려주고, `comfy_result` 로 나중에 받는다. gateway 경로의 제한 시간은 330초다.
 - 이 서버는 공유 볼륨을 읽고 쓰며, 그 Service 는 gateway 없이도 닿는다(ADR-0044 §5). 그래서 Unity 중계·파일 서버와 같이 core 의 작업 토큰을 다시 확인하고(`enikk_core_client.mcp_tokens`), 세션은 헤더가 아니라 토큰에서 얻는다. core 의 공개 키만 읽으므로 core 토큰을 마운트하지 않는다.
 - 도구는 리타와 에닉에게 준다.
@@ -35,6 +35,13 @@
 - 입력(업로드할 이미지, 워크플로 JSON)은 부른 스레드의 tmp 나 worktree 안에서만 읽는다.
 - 결과는 출력 노드의 모든 파일(이미지, 영상, 오디오, 미리보기)을 `/data/tmp/<세션>/comfyui/` 에 받는다. 파일 하나는 최대 `maxFileMb`(200MB). 파일이 아닌 출력(글 등)은 결과에 그대로 담는다.
 - ComfyUI 가 돌려주는 내용은 신뢰하지 않는 입력이다.
+
+### 4. 기본 모델 (2026-12-01 추가)
+- 소유자가 쓰는 모델을 기본값으로 둔다: 이미지 모델 `qwen_image_2.1_int8_convrot.safetensors`, 텍스트 인코더 `qwen3vl_8b_w4a8.safetensors`(Qwen3-VL 8B, W4A8, CLIPLoader 형식 `qwen_image`), VAE `qwen_image_2.1_vae_bf16.safetensors`. 차트 값 `defaults` 에서 바꾼다.
+- 도구 `comfy_generate` 가 이 모델로 워크플로를 만들어 돌린다: `TextEncodeQwenImage21` → `KSampler`(euler, simple, 25단계, cfg 1, ComfyUI 공식 템플릿 값) → `VAEDecode` → `SaveImage`. 크기·단계·cfg·시드는 호출 인자로 바꾸고, 시드를 비우면 무작위로 정해 결과에 적는다.
+- 참조 이미지(최대 4장)는 ComfyUI 입력 폴더 `enikk/` 에 올려 인코더의 `images.image_N` 에 잇고, 잠재는 인코더가 첫 참조 크기로 만든 것을 쓴다.
+- 배포 뒤 같은 그래프로 시험했다(2026-12-01): 1024×1024 생성 40초, 참조 한 장 편집 56초. 편집 결과는 색이 과하고 거칠어 설정을 더 맞춰야 한다.
+- 다른 모델이나 그래프는 `comfy_run` 으로 돌린다.
 
 ## 근거
 
