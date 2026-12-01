@@ -1,0 +1,33 @@
+# Off switch (ADR-0060 "되돌리기"): false runs no replicas.
+enabled: true
+
+image:
+  repository: ghcr.io/404vector/enikk-comfyui
+  # Set by Argo CD Image Updater. While empty, the Deployment runs no replicas.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Core, for its public token keys only (ADR-0060 §2). No credential is fetched.
+coreUrl: http://enikk-core.enikk.svc
+
+# ComfyUI's HTTP API on the owner's Windows PC (ADR-0060 §1). Pods reach it through
+# the Mac's Tailscale. It needs no key.
+baseUrl: http://desktop-ryzen5600gt-3060ti.tailddb3a7.ts.net:10007
+# One HTTP request to ComfyUI (not a whole run).
+requestSeconds: 60
+# Longest one tool call waits for a run. Keep it under the gateway's timeout of the
+# /mcp/comfyui route (330 s).
+maxWaitSeconds: 290
+# Largest upload or result file.
+maxFileMb: 200
+
+# The runtime's shared volume (ADR-0037 §7): uploads come from the calling thread's
+# tmp or worktree, results go to tmp/<session>/comfyui. One node, so the
+# ReadWriteOnce claim can be mounted here too.
+workspace:
+  claimName: enikk-runtime-claude-data
+  mountPath: /data
+
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 384Mi }

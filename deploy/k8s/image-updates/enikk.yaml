@@ -79,6 +79,14 @@ spec:
             helm:
               name: image.repository
               tag: image.tag
+    - namePattern: enikk-comfyui
+      images:
+        - alias: comfyui
+          imageName: ghcr.io/404vector/enikk-comfyui
+          manifestTargets:
+            helm:
+              name: image.repository
+              tag: image.tag
     - namePattern: enikk-runtime-openai
       images:
         - alias: runtime-openai
